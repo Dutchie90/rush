@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const G=14,WR=0.5,WB=1.8,WI=0.5*WR*WR,OMAX=50,ENG=70,BRK=90,MU=1.1,REST=0.05;
-const LEAN_AIR=13,LEAN_GND=7,SPINMAX=7.5,HEAD_F=0.15,HEAD_U=1.45,HEAD_R=0.32,TAU=Math.PI*2;
+const LEAN_AIR=13,LEAN_GND=24,SPINMAX=7.5,SPIN_GND=2.4,HEAD_F=0.15,HEAD_U=1.45,HEAD_R=0.32,TAU=Math.PI*2;
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
@@ -37,7 +37,7 @@ function genStage(n){
     {w:0.8,min:0.05,f(){const k=2+(R()*2|0);for(let i=0;i<k;i++){flat(rnd(3,4));slope(2.6,rnd(0.7,1.1))}}},             // steps up
     {w:1.4,min:0.12,f(){flat(24);const h=rnd(1.4,2.4),a=rnd(0.42,0.52);kicker(h,a);const g=rnd(3,4+d*6),ly=y-rnd(0.3,0.8);gap(x+g,ly);slope(12,-rnd(2.5,4));flat(6)}}, // gap jump
     {w:0.9,min:0.15,f(){const k=3+(R()*3|0);for(let i=0;i<k;i++){flat(rnd(3,4.5));add(x+0.02,y-rnd(0.7,1.1))}flat(4)}},  // stairs down
-    {w:1,min:0.16,f(){flat(36);const id=loopId++,Rl=rnd(3.8,4.4),sh=2.6,x0=x,y0=y,N=48;loops.push({id,x0,y0,R:Rl,sh});
+    {w:1.6,min:0.02,f(){flat(36);const id=loopId++,Rl=rnd(3.8,4.4),sh=2.6,x0=x,y0=y,N=48;loops.push({id,x0,y0,R:Rl,sh});
       for(let i=1;i<=N;i++){const th=i/N*TAU;add(x0+Rl*Math.sin(th)+th/TAU*sh,y0+Rl*(1-Math.cos(th)),i===N?-1:id,th)}flat(12)}}, // loop
     {w:0.8,min:0.3,f(){flat(10);const h=rnd(1.5,2.5);kicker(h,0.45);const drop=rnd(5,9+d*6);const g=rnd(2,5);gap(x+g,y-drop);slope(14,-rnd(3,5));flat(8)}}, // cliff drop
     {w:0.8,min:0.35,f(){const dn=rnd(8,12);slope(dn*2.6,-dn);flat(3);const up=dn*rnd(0.6,0.8);slope(up*2.2,up);kicker(1.4,0.5);const g=rnd(4,7);gap(x+g,y-1.5);slope(12,-3);flat(6)}}, // valley launch
@@ -45,12 +45,12 @@ function genStage(n){
     {w:0.6,min:0.55,f(){flat(36);for(let k=0;k<2;k++){const id=loopId++,Rl=4,sh=2.6,x0=x,y0=y,N=48;loops.push({id,x0,y0,R:Rl,sh});
       for(let i=1;i<=N;i++){const th=i/N*TAU;add(x0+Rl*Math.sin(th)+th/TAU*sh,y0+Rl*(1-Math.cos(th)),i===N?-1:id,th)}flat(k?12:22)}}}, // double loop
   ];
-  const np=5+Math.round(d*13);let last=-1;
+  const np=9+Math.round(d*15);let last=-1;
   for(let i=0;i<np;i++){
     const ok=pieces.map((p,k)=>p.min<=d+1e-9&&k!==last?p.w*(p.min>0&&d-p.min<0.1?1.6:1):0);
     if(y>18)ok[1]=ok[4]=0;if(y<-30)ok[3]=ok[6]=ok[8]=ok[9]=0;
     let t=R()*ok.reduce((a,b)=>a+b,0),k=0;for(;k<ok.length;k++){t-=ok[k];if(t<=0&&ok[k]>0)break}
-    if(k>=ok.length)k=0;last=k;props.push({k,x});pieces[k].f();
+    if(k>=ok.length)k=0;if(n>=1&&i===Math.floor(np/2)&&!loops.length)k=7;last=k;props.push({k,x});pieces[k].f();
     if(i%3===2&&i<np-1)cp()}
   flat(30);const finish=x-16;flat(60);lines.push(P);
   return{n,name:NAMES[n],theme:THEMES[Math.floor(n/50*THEMES.length*1.0)%THEMES.length],lines,cps,loops,finish,deathY:minY-14,minY,maxY,props}}
@@ -102,7 +102,7 @@ function step(W,b,inp,h){
     if(inp.brake){b.brT+=h;const sp=(R.vx+F.vx)/2*ax+(R.vy+F.vy)/2*ay;
       if(sp<1.5&&b.brT>0.25&&b.touch[0]&&b.touch[1]){if(R.o<14)R.o=Math.min(14,R.o+40*h)}
       else for(const w of b.w){const dd=Math.min(Math.abs(w.o),BRK*h);w.o-=Math.sign(w.o)*dd}}else b.brT=0;
-    if(inp.lean){const wc=((F.vx-R.vx)*px+(F.vy-R.vy)*py)/WB;if(inp.lean*wc<SPINMAX){const a=(air?LEAN_AIR:LEAN_GND)*inp.lean*h;F.vx+=px*a;F.vy+=py*a;R.vx-=px*a;R.vy-=py*a}}
+    if(inp.lean){const wc=((F.vx-R.vx)*px+(F.vy-R.vy)*py)/WB;if(inp.lean*wc<(air?SPINMAX:SPIN_GND)){const a=(air?LEAN_AIR:LEAN_GND)*inp.lean*h;F.vx+=px*a;F.vy+=py*a;R.vx-=px*a;R.vy-=py*a}}
     else if(air){const wc=((F.vx-R.vx)*px+(F.vy-R.vy)*py)/WB,damp=Math.min(Math.abs(wc),3.5*h)*Math.sign(wc)*WB/2;F.vx-=px*damp;F.vy-=py*damp;R.vx+=px*damp;R.vy+=py*damp}
   }
   for(const w of b.w){w.x+=w.vx*h;w.y+=w.vy*h;w.ang+=w.o*h}
@@ -110,6 +110,7 @@ function step(W,b,inp,h){
   b.touch[0]=t0;b.touch[1]=t1;
   const ang=angOf(b),da=wrapA(ang-b.lastAng);b.lastAng=ang;
   if(t0||t1){if(b.airT>0.3&&!b.crashed){b.pend=b.rot;b.pendT=0.35}b.airT=0;b.rot=0}else{b.airT+=h;if(b.airT>0.08)b.rot+=da}
+  const wh=!b.crashed&&b.airT===0&&(t0!==t1);b.wheelT=wh?(b.wheelT||0)+h:0;b.wheelDir=wh?(t0?1:-1):0;
   if(b.pendT>0){b.pendT-=h;if(b.pendT<=0&&!b.crashed){const n=Math.floor((Math.abs(b.pend)+0.8)/TAU);if(n>0)b.ev.push({t:'flip',n,dir:Math.sign(b.pend)})}}
   if(!b.crashed&&(headHit(W,b)||R.y<W.st.deathY||F.y<W.st.deathY)){b.crashed=true;b.ct=0;b.pendT=0;b.ev.push({t:'crash'})}
   if(b.crashed)b.ct+=h;

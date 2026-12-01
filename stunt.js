@@ -4,7 +4,7 @@
 const C=window.StuntCore,RU=window.RUSH;if(!C||!RU||!window.THREE)return;
 const T=THREE,renderer=RU.renderer,$=id=>document.getElementById(id),TAU=Math.PI*2;
 /* par times from a test bot that holds full throttle the whole way (seconds) */
-const PAR=[10,11.5,10.5,12,12,13.5,15,18.5,15,18.5,20,22.5,18.5,21,19.5,19.5,20.5,23.5,27.5,25,26,30,25.5,31.5,33.5,30.5,30.5,28.5,27.5,38,33.5,36,34,35.5,40,43,37.5,41,42.5,43.5,54,47.5,46,45,42.5,51.5,47,46,62,49.5];
+const PAR=[15,23.5,26,23.5,21.5,25.5,27,26,24,28.5,31.5,26,30.5,30,32,29.5,31.5,29.5,43,38,33.5,41.5,40.5,44.5,41.5,41.5,45,46,41,52.5,46.5,53.5,52,48.5,59,63.5,62.5,60.5,62,62,65,58.5,62,59,69.5,66,68,63,82,62.5];
 const FLIPB=1;
 const starsFor=(n,t)=>t<=PAR[n]?3:t<=PAR[n]*1.3?2:1;
 
@@ -24,6 +24,7 @@ const css=`
 #sbtns button{min-height:40px;padding:6px 14px;background:var(--glass);font-size:14px}
 #sfb{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:italic 900 clamp(30px,6vw,56px)/1 "Titillium Web",sans-serif;text-shadow:0 4px 20px rgba(0,0,0,.6);opacity:0;white-space:nowrap}
 #sfb.pop{animation:pop .9s ease-out}
+#swh{position:absolute;left:50%;top:42%;transform:translateX(-50%);font:italic 900 clamp(22px,4vw,34px)/1 "Titillium Web",sans-serif;color:#ffd75a;text-shadow:0 3px 14px rgba(0,0,0,.6);white-space:nowrap}
 #shint{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-weight:700;font-size:14px;color:#fff;text-shadow:0 2px 6px #000;white-space:nowrap}
 #stouch{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));display:none;justify-content:space-between;pointer-events:none}
 #stouch div{display:flex;gap:10px}
@@ -47,13 +48,13 @@ const html=`
 <div id="shud" hidden>
   <div class="tl"><div id="sstage">Stage 1</div><div id="stime">0:00.00</div><div id="sinfo"></div></div>
   <div id="sbtns"><button id="srst" aria-label="Restart stage">Restart (R)</button><button id="sesc" aria-label="Back to stages">Stages (Esc)</button></div>
-  <div id="sfb"></div>
-  <div id="shint">W / ↑ gas · S / ↓ brake · A / ← lean back · D / → lean forward · Flip in the air to cut time · R restart</div>
+  <div id="sfb"></div><div id="swh"></div>
+  <div id="shint">W / ↑ gas · S / ↓ brake · A / ← lean back (wheelie) · D / → lean forward · Flip in the air to cut time · R restart</div>
   <div id="stouch"><div><button data-k="lb" aria-label="Lean back">⟲ BACK</button><button data-k="lf" aria-label="Lean forward">FWD ⟳</button></div><div><button data-k="br" aria-label="Brake">BRAKE</button><button data-k="gas" class="gas" aria-label="Gas">GAS</button></div></div>
 </div>
 <div id="sselect" class="panel wide" hidden>
   <div class="chead"><h2>Stunt Run</h2><div class="cbal" id="sstarsum"></div></div>
-  <p>50 side-on stunt stages. Hold gas, lean to land on both wheels, and flip in the air to knock a second off your time. Clear a stage to open the next one.</p>
+  <p>50 side-on stunt stages. Hold gas, lean back on the ground to pull a wheelie, lean in the air to land on both wheels, and flip in the air to knock a second off your time. Clear a stage to open the next one.</p>
   <div id="sgrid"></div>
   <div class="row" style="margin-top:12px"><button class="sec" id="sback">Back to menu</button></div>
 </div>
@@ -300,6 +301,7 @@ function frame(dt,now){
     /* dust from the rear wheel */
     const R=b.w[0];if(b.touch[0]&&(inp.gas&&Math.abs(R.vx)>3||b.slip>4)&&Math.random()<dt*30)dust(R.x-0.4,R.y-0.35,-R.vx*0.15-1,1+Math.random(),new T.Color(TH[S.theme].dirt).getHex(),0.9);
     if(b.impact>7)game.shake=Math.max(game.shake,Math.min(0.6,b.impact*0.04));
+    if(b.wheelT>0.5){const tx=(b.wheelDir>0?'WHEELIE ':'STOPPIE ')+b.wheelT.toFixed(1)+'s';if($('swh').textContent!==tx)$('swh').textContent=tx;game.whBest=Math.max(game.whBest||0,b.wheelT)}else if($('swh').textContent)$('swh').textContent='';
     $('stime').textContent=fmt(game.t);$('sinfo').textContent=(game.flips?'Flips '+game.flips+' (−'+game.flips*FLIPB+'s) · ':'')+'Checkpoint '+(game.cpI+1)+'/'+S.cps.length+(sv.best[game.n]?' · Best '+fmt(sv.best[game.n]):'');
     /* engine sound from rear wheel speed */
     const eng=RU.eng(),ac=RU.ac();if(eng&&ac){const rp=Math.min(1,Math.abs(R.o)/50),f=(1800+rp*9000)/60*2.1;eng.o1.frequency.setTargetAtTime(f,ac.currentTime,0.04);eng.o2.frequency.setTargetAtTime(f*0.5,ac.currentTime,0.04);eng.f.frequency.setTargetAtTime(500+rp*2600,ac.currentTime,0.05);eng.gn.gain.setTargetAtTime(RU.muted()||b.crashed?0:0.025+0.03*rp*(inp.gas?1:0.5),ac.currentTime,0.06)}}
