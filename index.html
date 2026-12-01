@@ -430,7 +430,7 @@ async function enterLobby(code,host){
   try{const nr=await room.join('gp-'+code.toLowerCase(),host);
     mp={nr,code,host,peers:[],lastGo:0,offPeers:null};
     mp.offPeers=nr.onPeers(ch=>{mp.peers=ch.peers;renderLobby();watchHost()});
-    mp.offHit=nr.on('hit',msg=>{const d=msg.data||{},mine=mp&&mp.peers.find(q=>q.sameTab);if(mine&&d.to===mine.peer&&me&&mode==='race')stun(me,Math.max(0.3,Math.min(2,Number(d.dur)||1)),'HIT!')});
+    mp.offHit=nr.on('hit',msg=>{const d=msg.data||{},mine=mp&&mp.peers.find(q=>q.sameTab);if(mp&&mp.host&&typeof d.to==='string'&&d.to.slice(0,4)==='bot:'&&mode==='race'){const b=cars.find(c=>c.kind==='bot'&&'bot:'+c.name===d.to);if(b)stun(b,Math.max(0.3,Math.min(2,Number(d.dur)||1)),'');return}if(mine&&d.to===mine.peer&&me&&mode==='race')stun(me,Math.max(0.3,Math.min(2,Number(d.dur)||1)),'HIT!')});
     await nr.presence({nm:myName(),h:host,ph:'lobby'});
     show('lobby');$('lcode').textContent=code;renderLobby();
     if(!host)setTimeout(()=>{if(mp&&!mp.peers.some(p=>p.presence&&p.presence.h))$('lnote').textContent='No host here yet. Check the code, or wait for your friend to open the lobby.'},4000);
@@ -491,6 +491,7 @@ function startRace(go,k=0){if(curTrack!==k){buildTrack(k);buildMap()}for(const c
   if(!list.some(e=>e.kind==='me'))list.unshift({kind:'me',name:myName()});
   let b=0;while(list.length<9&&b<BOTN.length)list.push({kind:'bot',name:BOTN[b++]});
   list.forEach((e,i)=>{const lv=LIVERY[i%LIVERY.length];e.m=makeCar(lv[0],lv[1],e.kind==='remote'?e.name:null);e.d=gridD(i);e.d0=e.d;e.lane=(i%3-1)*4.2;e.tl=e.lane;e.v=0;e.ft=0;e.vmax=36+dif*1.8+R()*7;e.cf=0.82+dif*0.013;e.dif=dif;e.slip=0;e.nextErr=6+R()*14;Object.assign(e,{y:0,vy:0,air:false,pt:0,rot:0,stun:0,stunD:1,boost:0,item:null,useAt:0,flips:0,rollT:0,coins:0});e.ph=R()*6;e.lap=0;e.laps=[];e.lapT=0;cars.push(e)});
+  if(mp&&!mp.host){let bi=0;for(const e of cars)if(e.kind==='bot'){e.kind='remote';e.isBot=true;e.bi=bi++;e.peer='bot:'+e.name}}
   me=cars.find(e=>e.kind==='me');fpRig.setCol(LIVERY[cars.indexOf(me)%LIVERY.length]);sample(me.d);Object.assign(me,{free:true,x:_p.x+_s.x*me.lane,z:_p.z+_s.z*me.lane,h:Math.atan2(_t.z,_t.x),si:Math.floor((((me.d%L)+L)%L)/DL)%N,s:((me.d%L)+L)%L,delta:0});me.ch=me.h;
   Object.assign(bar,{x:0,dir:1,c:0.5,ow:0.15,gw:0.035,streak:0,best:0,cool:0,greens:0,hits:0,gear:1,cut:0});setZones();for(const k in keys)keys[k]=false;steerNow=0;
   mode='countdown';cdStart=performance.now()+600;goAt=cdStart+5000+300+R()*900;raceStart=0;camInit=false;
@@ -530,7 +531,7 @@ function finishRace(){mode='done';const p=order().indexOf(me)+1,col=me.coins||0;
       if(p<=3){if(prev>3)reward.bonus=25;if(career+1<TRACKS.length&&save.open<career+2){save.open=career+2;reward.unl=TRACKS[career+1].name}if(career===TRACKS.length-1)reward.champ=true}}}
   save.coins+=reward.col+reward.pay+reward.bonus;persist();showResults()}
 function showResults(){if(mode!=='done')return;const o=order(),tb=$('rbody');tb.textContent='';
-  o.forEach((e,i)=>{const tr=document.createElement('tr');if(e===me)tr.className='me';const a=document.createElement('td');a.textContent='P'+(i+1);const b=document.createElement('td');b.textContent=e.name+(e.kind==='bot'?' (bot)':'');const c=document.createElement('td');c.textContent=e.ft?fmt(e.ft):'Running…';tr.append(a,b,c);tb.appendChild(tr)});
+  o.forEach((e,i)=>{const tr=document.createElement('tr');if(e===me)tr.className='me';const a=document.createElement('td');a.textContent='P'+(i+1);const b=document.createElement('td');b.textContent=e.name+(e.kind==='bot'||e.isBot?' (bot)':'');const c=document.createElement('td');c.textContent=e.ft?fmt(e.ft):'Running…';tr.append(a,b,c);tb.appendChild(tr)});
   const p=o.indexOf(me)+1;$('rtitle').textContent=p===1?'Victory. P1.':'Finished P'+p;
   const bl=me.laps.length?Math.min(...me.laps):0;
   $('stats').textContent='Best lap '+fmt(bl)+' · Top speed '+Math.round((me.top||0)*2.23694)+' mph · Flips '+(me.flips||0);
@@ -673,14 +674,14 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
         botMistake(e,dt,rt);e.v+=tgt<e.v?Math.max(tgt-e.v,-24*dt):Math.min((tgt-e.v)*0.4,9)*dt;
         for(const o of cars){if(o===e)continue;const gp=o.d-e.d;if(gp>0&&gp<12&&Math.abs(o.lane-e.lane)<1.3&&o.v<e.v){const op=[-4.2,0,4.2].filter(v=>Math.abs(v-e.tl)>1);e.tl=op[Math.random()*op.length|0];break}}
         e.lane+=(e.tl-e.lane)*Math.min(1,dt*1.5);if(e.slip>0)e.lane=Math.max(-7,Math.min(7,e.lane+Math.sin(rt*11+e.ph)*dt*5))}
-      else if(e.kind==='remote'){const pp=mp&&mp.peers.find(p=>p.peer===e.peer),pr=pp&&pp.presence;
+      else if(e.kind==='remote'){let pr;if(e.isBot){const hp=hostPeer(),bt=hp&&hp.presence&&hp.presence.bt;pr=Array.isArray(bt)&&bt[e.bi]&&typeof bt[e.bi]==='object'?bt[e.bi]:null;if(pr&&pr.st)e.stun=Math.max(e.stun||0,0.15)}else{const pp=mp&&mp.peers.find(p=>p.peer===e.peer);pr=pp&&pp.presence}
         if(pr&&isFinite(Number(pr.d))){const td=Number(pr.d);if(isFinite(Number(pr.l)))e.lane=Math.max(-14,Math.min(14,Number(pr.l)));e.y=Math.max(0,Math.min(40,Number(pr.y)||0));e.pt=Math.max(-40,Math.min(40,Number(pr.pt)||0));e.air=e.y>0.05;e.v=Math.max(0,Math.min(110,Number(pr.sp)||0));e.d+=e.v*dt;e.d+=(td-e.d)*Math.min(1,dt*4);if(Math.abs(td-e.d)>60)e.d=td;const ft=Number(pr.ft)||0;if(ft>0&&!e.ft)e.ft=ft}
         else e.v*=0.98}
       if(e.kind!=='remote'&&!e.free)e.d+=e.v*dt;
       if(e.kind!=='remote')vert(e,dt,sOf(e));
       const lap=Math.floor(e.d/L);if(lap>e.lap&&e.d>0){if(lap>=1&&e.kind!=='remote'){e.laps.push(rt-e.lapT);e.lapT=rt}e.lap=lap;
         if(lap>=LAPS&&!e.ft&&e.kind!=='remote'){e.ft=rt;if(e===me){feedback('CHEQUERED FLAG','#fff');setTimeout(finishRace,1500)}}}}
-    if(mp&&now-lastPres>70){lastPres=now;mp.nr.presence({y:Math.round((me.y||0)*100)/100,pt:Math.round((me.pt||0)*100)/100,l:Math.round(me.lane*10)/10,d:Math.round(me.d*10)/10,sp:Math.round(me.v*10)/10,ft:me.ft?Math.round(me.ft*1000)/1000:0}).catch(()=>{})}
+    if(mp&&now-lastPres>70){lastPres=now;mp.nr.presence({y:Math.round((me.y||0)*100)/100,pt:Math.round((me.pt||0)*100)/100,l:Math.round(me.lane*10)/10,d:Math.round(me.d*10)/10,sp:Math.round(me.v*10)/10,ft:me.ft?Math.round(me.ft*1000)/1000:0,bt:mp.host?cars.filter(e=>e.kind==='bot').map(e=>({d:Math.round(e.d*10)/10,l:Math.round(e.lane*10)/10,y:Math.round((e.y||0)*100)/100,pt:Math.round((e.pt||0)*100)/100,sp:Math.round(e.v*10)/10,ft:e.ft?Math.round(e.ft*1000)/1000:0,st:e.stun>0?1:0})):undefined}).catch(()=>{})}
     updItems(dt,rt);
     updItemHud(dt);
     camT+=dt;if(camT>0.25){camT=0;renderTower();if(mode==='done')showResults()}
@@ -697,7 +698,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   if(me&&mode!=='menu'){let px,pz,fx,fz;if(me.free){me.ch+=wrapA(me.h-me.ch)*Math.min(1,dt*6);px=me.x;pz=me.z;fx=Math.cos(me.ch);fz=Math.sin(me.ch)}else{sample(me.d);px=_p.x+_s.x*me.lane;pz=_p.z+_s.z*me.lane;fx=_t.x;fz=_t.z}
     const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;me.m.g.visible=!fp;fpRig.r.visible=fp;
     if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);camera.rotation.set(a,Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
-      fpRig.r.scale.setScalar(Math.min(1,camera.aspect/1.3));fpRig.bars.rotation.y+=(-(me.turn||0)*0.35-fpRig.bars.rotation.y)*Math.min(1,dt*10);fpRig.bars.position.y=-0.36+(me.air?0:Math.sin(now*0.03)*0.004*Math.min(1,me.v/30))}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
+      fpRig.r.scale.setScalar(Math.min(1,camera.aspect/1.3));{const st=me.stun>0?0:steerNow*(me.air?0.4:1);fpRig.bars.rotation.y+=(-st*0.55-fpRig.bars.rotation.y)*Math.min(1,dt*12);fpRig.bars.rotation.z+=(st*0.12-fpRig.bars.rotation.z)*Math.min(1,dt*12)}fpRig.bars.position.y=-0.36+(me.air?0:Math.sin(now*0.03)*0.004*Math.min(1,me.v/30))}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
     shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,me.v/100)*0.03;camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
     if(!fp)camera.lookAt(px+fx*(far?6:3),my+(far?0.4:1.3),pz+fz*(far?6:3));camera.fov+=((60+Math.min(1,me.v/60)*16+(me.boost>0?6:0))-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
     sun.target.position.set(px,0,pz);sun.position.set(px+sunDir.x*120,sunDir.y*120,pz+sunDir.z*120)}
