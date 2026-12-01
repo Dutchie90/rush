@@ -1,6 +1,6 @@
 # Rush
 
-A 3D open-wheel racing game in the browser. Time your Space presses so the needle lands in the green to go faster.
+A 3D dirt-bike racing game in the browser: 9 riders, ramps to flip off, and item boxes with rockets, oil slicks, shockwaves and nitro.
 
 Play: https://dutchie90.github.io/rush/
 
