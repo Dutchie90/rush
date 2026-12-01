@@ -374,7 +374,7 @@ function startRace(go){seed=go|0;clearCars();const R=rng(seed);
   else list.push({kind:'me',name:myName()});
   if(!list.some(e=>e.kind==='me'))list.unshift({kind:'me',name:myName()});
   let b=0;while(list.length<9&&b<BOTN.length)list.push({kind:'bot',name:BOTN[b++]});
-  list.forEach((e,i)=>{const lv=LIVERY[i%LIVERY.length];e.m=makeCar(lv[0],lv[1],e.kind==='remote'?e.name:null);e.d=gridD(i);e.d0=e.d;e.lane=(i%3-1)*4.2;e.tl=e.lane;e.v=0;e.ft=0;e.vmax=44+R()*8;Object.assign(e,{y:0,vy:0,air:false,pt:0,rot:0,stun:0,stunD:1,boost:0,item:null,useAt:0,flips:0});e.ph=R()*6;e.lap=0;e.laps=[];e.lapT=0;cars.push(e)});
+  list.forEach((e,i)=>{const lv=LIVERY[i%LIVERY.length];e.m=makeCar(lv[0],lv[1],e.kind==='remote'?e.name:null);e.d=gridD(i);e.d0=e.d;e.lane=(i%3-1)*4.2;e.tl=e.lane;e.v=0;e.ft=0;e.vmax=41+R()*7;e.slip=0;e.nextErr=6+R()*14;Object.assign(e,{y:0,vy:0,air:false,pt:0,rot:0,stun:0,stunD:1,boost:0,item:null,useAt:0,flips:0});e.ph=R()*6;e.lap=0;e.laps=[];e.lapT=0;cars.push(e)});
   me=cars.find(e=>e.kind==='me');sample(me.d);Object.assign(me,{free:true,x:_p.x+_s.x*me.lane,z:_p.z+_s.z*me.lane,h:Math.atan2(_t.z,_t.x),si:Math.floor((((me.d%L)+L)%L)/DL)%N,s:((me.d%L)+L)%L,delta:0});me.ch=me.h;
   Object.assign(bar,{x:0,dir:1,c:0.5,ow:0.15,gw:0.035,streak:0,best:0,cool:0,greens:0,hits:0,gear:1,cut:0});setZones();for(const k in keys)keys[k]=false;steerNow=0;
   mode='countdown';cdStart=performance.now()+600;goAt=cdStart+5000+300+R()*900;raceStart=0;camInit=false;
@@ -460,10 +460,14 @@ function vert(e,dt,s){
   const u=rampU(s,e.lane);
   if(u!==null&&e.v>0){e.y=RH*u/RL;e.pt=-Math.atan(RH/RL);e.ru=u;return}
   if(e.ru!==undefined&&e.ru>RL*0.6&&e.v>8){e.air=true;e.vy=Math.min(15,e.v*0.34);e.y=RH;e.rot=0;e.flipR=0;
-    if(e.kind==='bot'&&Math.random()<0.45){const t=(e.vy+Math.sqrt(e.vy*e.vy+2*GRAV*RH))/GRAV;e.flipR=-TAU/t}}
+    if(e.kind==='bot'&&Math.random()<0.45){const t=(e.vy+Math.sqrt(e.vy*e.vy+2*GRAV*RH))/GRAV;e.flipR=-TAU/t*(Math.random()<0.2?0.7:1)}}
   else{e.y=0;e.pt=0}
   e.ru=undefined}
+function botMistake(e,dt,rt){if(e.slip>0){e.slip-=dt;return}
+  if(e.ft||e.air||e.stun>0||rt<e.nextErr)return;e.nextErr=rt+10+Math.random()*18;
+  if(Math.random()<0.7){e.slip=0.9+Math.random()*0.8;e.tl=[-4.2,0,4.2][Math.random()*3|0]}else stun(e,1.2,'')}
 function land(e){const r=Math.abs(e.rot||0),p=wrapA(e.pt||0);e.pt=0;
+  if(e.kind==='bot'&&Math.abs(p)>0.75){stun(e,1.8,'');e.v=0;sample(e.d);for(let k=0;k<10;k++)puff(_p.x+_s.x*e.lane+(Math.random()-.5)*2,0.5,_p.z+_s.z*e.lane+(Math.random()-.5)*2);return}
   if(e!==me)return;
   if(Math.abs(p)>0.75){stun(me,1.8,'CRASH!');me.v=0;for(let k=0;k<12;k++)puff(me.x+(Math.random()-.5)*2,0.5,me.z+(Math.random()-.5)*2);return}
   const n=Math.floor((r+0.6)/TAU);
@@ -522,9 +526,10 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
       driveMe(dt)}
     else if(me.ft){if(me.free){me.free=false;me.lane=Math.max(-6,Math.min(6,me.lane))}me.v+=(30-Math.max(0,me.v))*dt*0.6}
     for(const e of cars){
-      if(e.kind==='bot'){const bq=Math.floor((((e.d%L)+L)%L)/DL)%N,tgt=e.ft?30:e.stun>0?3:Math.min(e.vmax*(1+0.035*Math.sin(rt*0.5+e.ph)),VB[bq]*0.9)+(e.boost>0?12:0);e.v+=tgt<e.v?Math.max(tgt-e.v,-24*dt):Math.min((tgt-e.v)*0.4,9)*dt;
+      if(e.kind==='bot'){const bq=Math.floor((((e.d%L)+L)%L)/DL)%N,tgt=e.ft?30:e.stun>0?3:Math.min(e.vmax*(1+0.035*Math.sin(rt*0.5+e.ph)),VB[bq]*0.86)*(e.slip>0?0.55:1)+(e.boost>0?12:0);
+        botMistake(e,dt,rt);e.v+=tgt<e.v?Math.max(tgt-e.v,-24*dt):Math.min((tgt-e.v)*0.4,9)*dt;
         for(const o of cars){if(o===e)continue;const gp=o.d-e.d;if(gp>0&&gp<12&&Math.abs(o.lane-e.lane)<1.3&&o.v<e.v){const op=[-4.2,0,4.2].filter(v=>Math.abs(v-e.tl)>1);e.tl=op[Math.random()*op.length|0];break}}
-        e.lane+=(e.tl-e.lane)*Math.min(1,dt*1.5)}
+        e.lane+=(e.tl-e.lane)*Math.min(1,dt*1.5);if(e.slip>0)e.lane=Math.max(-7,Math.min(7,e.lane+Math.sin(rt*11+e.ph)*dt*5))}
       else if(e.kind==='remote'){const pp=mp&&mp.peers.find(p=>p.peer===e.peer),pr=pp&&pp.presence;
         if(pr&&isFinite(Number(pr.d))){const td=Number(pr.d);if(isFinite(Number(pr.l)))e.lane=Math.max(-14,Math.min(14,Number(pr.l)));e.y=Math.max(0,Math.min(40,Number(pr.y)||0));e.pt=Math.max(-40,Math.min(40,Number(pr.pt)||0));e.air=e.y>0.05;e.v=Math.max(0,Math.min(110,Number(pr.sp)||0));e.d+=e.v*dt;e.d+=(td-e.d)*Math.min(1,dt*4);if(Math.abs(td-e.d)>60)e.d=td;const ft=Number(pr.ft)||0;if(ft>0&&!e.ft)e.ft=ft}
         else e.v*=0.98}
