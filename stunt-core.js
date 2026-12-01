@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const G=14,WR=0.5,WB=1.8,WI=0.5*WR*WR,OMAX=50,ENG=70,BRK=90,MU=1.1,REST=0.05;
-const LEAN_AIR=13,LEAN_GND=24,SPINMAX=7.5,SPIN_GND=2.4,HEAD_F=0.15,HEAD_U=1.45,HEAD_R=0.32,TAU=Math.PI*2;
+const LEAN_AIR=9,LEAN_GND=24,SPINMAX=5.2,SPIN_GND=2.4,HEAD_F=0.15,HEAD_U=1.45,HEAD_R=0.26,TAU=Math.PI*2;
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
@@ -103,7 +103,7 @@ function step(W,b,inp,h){
       if(sp<1.5&&b.brT>0.25&&b.touch[0]&&b.touch[1]){if(R.o<14)R.o=Math.min(14,R.o+40*h)}
       else for(const w of b.w){const dd=Math.min(Math.abs(w.o),BRK*h);w.o-=Math.sign(w.o)*dd}}else b.brT=0;
     if(inp.lean){const wc=((F.vx-R.vx)*px+(F.vy-R.vy)*py)/WB;if(inp.lean*wc<(air?SPINMAX:SPIN_GND)){const a=(air?LEAN_AIR:LEAN_GND)*inp.lean*h;F.vx+=px*a;F.vy+=py*a;R.vx-=px*a;R.vy-=py*a}}
-    else if(air){const wc=((F.vx-R.vx)*px+(F.vy-R.vy)*py)/WB,damp=Math.min(Math.abs(wc),3.5*h)*Math.sign(wc)*WB/2;F.vx-=px*damp;F.vy-=py*damp;R.vx+=px*damp;R.vy+=py*damp}
+    else if(air){const wc=((F.vx-R.vx)*px+(F.vy-R.vy)*py)/WB,damp=Math.min(Math.abs(wc),6*h)*Math.sign(wc)*WB/2;F.vx-=px*damp;F.vy-=py*damp;R.vx+=px*damp;R.vy+=py*damp}
   }
   for(const w of b.w){w.x+=w.vx*h;w.y+=w.vy*h;w.ang+=w.o*h}
   let t0=0,t1=0;for(let it=0;it<2;it++){rod(b);t0|=collide(W,b,R,0,h);t1|=collide(W,b,F,1,h)}rod(b);
@@ -111,7 +111,7 @@ function step(W,b,inp,h){
   const ang=angOf(b),da=wrapA(ang-b.lastAng);b.lastAng=ang;
   if(t0||t1){if(b.airT>0.3&&!b.crashed){b.pend=b.rot;b.pendT=0.35}b.airT=0;b.rot=0}else{b.airT+=h;if(b.airT>0.08)b.rot+=da}
   const wh=!b.crashed&&b.airT===0&&(t0!==t1);b.wheelT=wh?(b.wheelT||0)+h:0;b.wheelDir=wh?(t0?1:-1):0;
-  if(b.pendT>0){b.pendT-=h;if(b.pendT<=0&&!b.crashed){const n=Math.floor((Math.abs(b.pend)+0.8)/TAU);if(n>0)b.ev.push({t:'flip',n,dir:Math.sign(b.pend)})}}
+  if(b.pendT>0){b.pendT-=h;if(b.pendT<=0&&!b.crashed){const n=Math.floor((Math.abs(b.pend)+1.2)/TAU);if(n>0)b.ev.push({t:'flip',n,dir:Math.sign(b.pend)})}}
   if(!b.crashed&&(headHit(W,b)||R.y<W.st.deathY||F.y<W.st.deathY)){b.crashed=true;b.ct=0;b.pendT=0;b.ev.push({t:'crash'})}
   if(b.crashed)b.ct+=h;
   if(!b.crashed&&Math.min(R.x,F.x)>W.st.finish&&!b.done){b.done=true;b.ev.push({t:'finish'})}
