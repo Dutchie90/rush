@@ -104,7 +104,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <div id="fb"></div>
   <div id="barwrap">
     <div id="bar" hidden><div id="orange"><div id="green"></div></div><div id="cur"></div></div>
-    <div id="hint">W gas · S brake · A / D steer</div>
+    <div id="hint">W gas · S brake / reverse · A / D steer. Brake before the corners.</div>
     <div id="touch"><button data-k="L" aria-label="Steer left">◀</button><button data-k="R" aria-label="Steer right">▶</button><button data-k="B">BRAKE</button><button data-k="G">GAS</button></div>
   </div>
 </div>
@@ -121,7 +121,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <label for="code">Have a join code?</label>
   <div class="row"><input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off"><button id="join">Join</button></div>
   <div class="note" id="mpnote">Checking multiplayer…</div>
-  <div class="howto"><b style="color:var(--ink)">W</b> gas · <b style="color:var(--ink)">S</b> brake · <b style="color:var(--ink)">A / D</b> steer. Gears change automatically.
+  <div class="howto"><b style="color:var(--ink)">W</b> gas · <b style="color:var(--ink)">S</b> brake · <b style="color:var(--ink)">A / D</b> steer. You drive every corner yourself: brake before it or you slide wide into the wall. Hold S when stopped to reverse. Gears change automatically.
     <br>Cars block you, so steer round them. Tuck in behind one to slipstream. Grass slows you hard.</div>
 </div>
 
@@ -205,6 +205,7 @@ const N=2400,L=curve.getLength(),DL=L/N,HW=7;
 const P=[],TG=[],SD=[],CV=[];
 for(let i=0;i<N;i++){P.push(curve.getPointAt(i/N));const t=curve.getTangentAt(i/N);t.y=0;t.normalize();TG.push(t);SD.push(V(-t.z,0,t.x))}
 for(let i=0;i<N;i++)CV.push(TG[(i-8+N)%N].angleTo(TG[(i+8)%N]));
+const GRIP=38,VL=CV.map(c=>Math.min(120,Math.sqrt(GRIP*16*DL/Math.max(c,1e-4)))),VB=VL.map((_,i)=>{let m=200;for(let k=0;k<140;k++){const v=Math.sqrt(VL[(i+k)%N]**2+2*22*k*DL);if(v<m)m=v}return m});
 const _p=V(0,0,0),_t=V(0,0,0),_s=V(0,0,0);
 function sample(d){let f=(((d%L)+L)%L)/DL;const i=Math.floor(f)%N,j=(i+1)%N;f-=Math.floor(f);_p.lerpVectors(P[i],P[j],f);_t.lerpVectors(TG[i],TG[j],f).normalize();_s.set(-_t.z,0,_t.x);return i}
 const stdM=(o)=>new T.MeshStandardMaterial(o);
@@ -359,7 +360,7 @@ function startRace(go){seed=go|0;clearCars();const R=rng(seed);
   if(!list.some(e=>e.kind==='me'))list.unshift({kind:'me',name:myName()});
   let b=0;while(list.length<4)list.push({kind:'bot',name:BOTN[b++]});
   list.forEach((e,i)=>{const lv=LIVERY[i%LIVERY.length];e.m=makeCar(lv[0],lv[1],e.kind==='remote'?e.name:null);e.d=-(5+i*8);e.d0=e.d;e.lane=i%2?2.6:-2.6;e.tl=e.lane;e.v=0;e.ft=0;e.vmax=64+R()*8;e.ph=R()*6;e.lap=0;e.laps=[];e.lapT=0;cars.push(e)});
-  me=cars.find(e=>e.kind==='me');
+  me=cars.find(e=>e.kind==='me');sample(me.d);Object.assign(me,{free:true,x:_p.x+_s.x*me.lane,z:_p.z+_s.z*me.lane,h:Math.atan2(_t.z,_t.x),si:Math.floor((((me.d%L)+L)%L)/DL)%N,s:((me.d%L)+L)%L,delta:0});me.ch=me.h;
   Object.assign(bar,{x:0,dir:1,c:0.5,ow:0.15,gw:0.035,streak:0,best:0,cool:0,greens:0,hits:0,gear:1,cut:0});setZones();for(const k in keys)keys[k]=false;steerNow=0;
   mode='countdown';cdStart=performance.now()+600;goAt=cdStart+5000+300+R()*900;raceStart=0;camInit=false;
   show(null);$('lights').hidden=false;for(const i of $('lights').children)i.classList.remove('on');
@@ -403,24 +404,42 @@ $('tomenu').onclick=()=>{leaveMp();clearCars();mode='menu';me=null;if(eng)eng.gn
 
 /* ---------- per-frame ---------- */
 const GEARS=[0,20,32,43,54,64,74,85,101],ACC=[0,13,11.5,10,8.8,7.8,6.9,6.1,5.5];
-function driveMe(dt){const g=bar.gear,top=GEARS[g];bar.cut-=dt;
-  const st=(keys.R?1:0)-(keys.L?1:0);steerNow+=(st-steerNow)*Math.min(1,dt*8);
-  me.lane=Math.max(-13.4,Math.min(13.4,me.lane+steerNow*9*dt*Math.min(1,me.v/12)));
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),WB=3.6;
+function driveMe(dt){const g=bar.gear,top=GEARS[g];
+  const st=(keys.R?1:0)-(keys.L?1:0);steerNow+=(st-steerNow)*Math.min(1,dt*6);
+  /* throttle, brake, reverse */
+  me.top=Math.max(me.top||0,me.v);
+  if(keys.G)me.v+=(me.v<0?20:ACC[g]*(1-0.25*Math.max(0,me.v)/top))*dt;
+  if(keys.B)me.v=me.v>0?Math.max(0,me.v-30*dt):Math.max(-7,me.v-6*dt);
+  /* slipstream + blocking */
   let drag=1;
   for(const e of cars){if(e===me)continue;const gap=e.d-me.d,ov=Math.abs(e.lane-me.lane)<2.3;
     if(gap>5.8&&gap<32&&Math.abs(e.lane-me.lane)<2)drag=0.55;
-    if(ov&&gap>=0&&gap<5.8){me.d=e.d-5.8;if(me.v>e.v){shake=Math.max(shake,0.25+(me.v-e.v)*0.02);me.v=e.v*0.95}}
-    else if(ov&&gap<0&&gap>-5.8&&e.kind==='bot'){e.d=me.d-5.8;e.v=Math.min(e.v,me.v)}}
-  me.top=Math.max(me.top||0,me.v);if(keys.G)me.v+=ACC[g]*(1-0.25*me.v/top)*dt;
-  if(keys.B)me.v-=30*dt;
-  me.v-=(0.00035*me.v*me.v*drag+0.3)*dt;
+    if(ov&&gap>=0&&gap<5.8){const back=5.8-gap;me.x-=TG[me.si].x*back;me.z-=TG[me.si].z*back;me.d-=back;if(me.v>e.v){shake=Math.max(shake,0.25+(me.v-e.v)*0.02);me.v=e.v*0.95}}
+    else if(ov&&gap<0&&gap>-5.8&&e.kind==='bot'){e.d=me.d-5.8;e.v=Math.min(e.v,Math.max(0,me.v))}}
+  const sg=Math.sign(me.v);me.v-=sg*(0.00035*me.v*me.v*drag+0.3)*dt;if(Math.sign(me.v)!==sg)me.v=0;
   if(Math.abs(me.lane)>7.6){me.v-=me.v*0.9*dt;shake=Math.max(shake,0.12)}
-  me.v=Math.max(0,Math.min(GEARS[8],me.v));
-  if(bar.gear<8&&me.v>=GEARS[bar.gear]*0.97)bar.gear++;
-  while(bar.gear>1&&me.v<GEARS[bar.gear-1]*0.8)bar.gear--}
-function placeCar(e,dt){sample(e.d);const m=e.m,x=_p.x+_s.x*e.lane,z=_p.z+_s.z*e.lane;m.g.position.set(x,0,z);m.g.lookAt(x+_t.x,0,z+_t.z);
+  me.v=Math.min(GEARS[8],me.v);
+  /* steering with a grip limit: too fast and the car slides wide */
+  const dmax=0.38/(1+Math.abs(me.v)/22);me.delta=steerNow*dmax;
+  let yaw=me.v*Math.tan(me.delta)/WB;const latA=Math.abs(yaw*me.v);
+  if(latA>GRIP){yaw*=GRIP/latA;me.v-=Math.sign(me.v)*(latA-GRIP)*0.12*dt;if(me.v>15&&Math.random()<dt*25){puff(me.x-Math.cos(me.h)*2,0.4,me.z-Math.sin(me.h)*2)}}
+  me.h=wrapA(me.h+yaw*dt);
+  me.x+=Math.cos(me.h)*me.v*dt;me.z+=Math.sin(me.h)*me.v*dt;
+  /* where am I on the track */
+  let best=1e18,bi=me.si;for(let k=-30;k<=30;k++){const q=(me.si+k+N)%N,dx=me.x-P[q].x,dz=me.z-P[q].z,dd=dx*dx+dz*dz;if(dd<best){best=dd;bi=q}}
+  me.si=bi;const dx=me.x-P[bi].x,dz=me.z-P[bi].z;me.lane=dx*SD[bi].x+dz*SD[bi].z;
+  const sNow=bi*DL+dx*TG[bi].x+dz*TG[bi].z;let ds=sNow-me.s;if(ds>L/2)ds-=L;if(ds<-L/2)ds+=L;me.s=sNow;me.d+=ds;
+  /* walls */
+  if(Math.abs(me.lane)>13.8){const sd=Math.sign(me.lane),push=Math.abs(me.lane)-13.8;me.x-=SD[bi].x*sd*push;me.z-=SD[bi].z*sd*push;me.lane=sd*13.8;
+    const th=Math.atan2(TG[bi].z,TG[bi].x),ref=Math.abs(wrapA(me.h-th))<Math.PI/2?th:th+Math.PI;me.h=wrapA(ref+wrapA(me.h-ref)*0.3);
+    if(Math.abs(me.v)>8&&bar.cool<=0){shake=0.8;feedback('WALL','#ff3b30');beep(90,0.3,0.15,'sawtooth');bar.cool=0.8}me.v*=0.55}
+  if(me.v>3&&Math.cos(me.h)*TG[bi].x+Math.sin(me.h)*TG[bi].z<-0.3&&bar.cool<=0){feedback('WRONG WAY','#ffb347');bar.cool=1.2}
+  const av=Math.abs(me.v);if(bar.gear<8&&av>=GEARS[bar.gear]*0.97)bar.gear++;
+  while(bar.gear>1&&av<GEARS[bar.gear-1]*0.8)bar.gear--}
+function placeCar(e,dt){const m=e.m;if(e.free){m.g.position.set(e.x,0,e.z);m.g.lookAt(e.x+Math.cos(e.h),0,e.z+Math.sin(e.h))}else{sample(e.d);const x=_p.x+_s.x*e.lane,z=_p.z+_s.z*e.lane;m.g.position.set(x,0,z);m.g.lookAt(x+_t.x,0,z+_t.z)}
   for(const w of m.wheels)w.spin.rotation.x+=e.v*dt/w.r;
-  const i=Math.floor((((e.d%L)+L)%L)/DL)%N,steer=(TG[(i+12)%N].x*TG[i].z-TG[(i+12)%N].z*TG[i].x)*-3;for(const f of m.front)f.rotation.y=steer;
+  const i=Math.floor((((e.d%L)+L)%L)/DL)%N,steer=(TG[(i+12)%N].x*TG[i].z-TG[(i+12)%N].z*TG[i].x)*-3;for(const f of m.front)f.rotation.y=e.free?-(e.delta||0)*2.2:steer;
   const acc=(e.v-(e.pv||0))/Math.max(dt,1e-3);e.pv=e.v;m.body.rotation.x+=((-acc*0.0009)-m.body.rotation.x)*Math.min(1,dt*6);m.body.position.y=Math.sin(performance.now()/60+e.ph)*0.004*Math.min(1,e.v/40)}
 let last=performance.now(),camT=0;
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)/1000);last=now;
@@ -432,18 +451,18 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   if(racing){
     if(mode==='race'&&!me.ft){bar.cool-=dt;const sw=0.9+Math.min(bar.streak,10)*0.045;bar.x+=bar.dir*sw*dt;if(bar.x>1){bar.x=2-bar.x;bar.dir=-1}if(bar.x<0){bar.x=-bar.x;bar.dir=1}$('cur').style.left=(bar.x*100)+'%';
       driveMe(dt)}
-    else if(me.ft){me.v+=(38-me.v)*dt*0.6}
+    else if(me.ft){if(me.free){me.free=false;me.lane=Math.max(-6,Math.min(6,me.lane))}me.v+=(38-Math.max(0,me.v))*dt*0.6}
     for(const e of cars){
-      if(e.kind==='bot'){const tgt=e.ft?38:e.vmax*(1+0.035*Math.sin(rt*0.5+e.ph));e.v+=(tgt-e.v)*(e.ft?0.6:0.3)*dt;
+      if(e.kind==='bot'){const bq=Math.floor((((e.d%L)+L)%L)/DL)%N,tgt=e.ft?38:Math.min(e.vmax*(1+0.035*Math.sin(rt*0.5+e.ph)),VB[bq]*0.9);e.v+=tgt<e.v?Math.max(tgt-e.v,-24*dt):Math.min((tgt-e.v)*0.4,9)*dt;
         for(const o of cars){if(o===e)continue;const gp=o.d-e.d;if(gp>0&&gp<14&&Math.abs(o.lane-e.lane)<2.3&&o.v<e.v){e.tl=e.tl>0?-2.6:2.6;break}}
         e.lane+=(e.tl-e.lane)*Math.min(1,dt*1.5)}
       else if(e.kind==='remote'){const pp=mp&&mp.peers.find(p=>p.peer===e.peer),pr=pp&&pp.presence;
-        if(pr&&isFinite(Number(pr.d))){const td=Number(pr.d);e.v=Math.max(0,Math.min(110,Number(pr.sp)||0));e.d+=e.v*dt;e.d+=(td-e.d)*Math.min(1,dt*4);if(Math.abs(td-e.d)>60)e.d=td;const ft=Number(pr.ft)||0;if(ft>0&&!e.ft)e.ft=ft}
+        if(pr&&isFinite(Number(pr.d))){const td=Number(pr.d);if(isFinite(Number(pr.l)))e.lane=Math.max(-14,Math.min(14,Number(pr.l)));e.v=Math.max(0,Math.min(110,Number(pr.sp)||0));e.d+=e.v*dt;e.d+=(td-e.d)*Math.min(1,dt*4);if(Math.abs(td-e.d)>60)e.d=td;const ft=Number(pr.ft)||0;if(ft>0&&!e.ft)e.ft=ft}
         else e.v*=0.98}
-      if(e.kind!=='remote')e.d+=e.v*dt;
+      if(e.kind!=='remote'&&!e.free)e.d+=e.v*dt;
       const lap=Math.floor(e.d/L);if(lap>e.lap&&e.d>0){if(lap>=1&&e.kind!=='remote'){e.laps.push(rt-e.lapT);e.lapT=rt}e.lap=lap;
         if(lap>=LAPS&&!e.ft&&e.kind!=='remote'){e.ft=rt;if(e===me){feedback('CHEQUERED FLAG','#fff');setTimeout(finishRace,1500)}}}}
-    if(mp&&now-lastPres>70){lastPres=now;mp.nr.presence({d:Math.round(me.d*10)/10,sp:Math.round(me.v*10)/10,ft:me.ft?Math.round(me.ft*1000)/1000:0}).catch(()=>{})}
+    if(mp&&now-lastPres>70){lastPres=now;mp.nr.presence({l:Math.round(me.lane*10)/10,d:Math.round(me.d*10)/10,sp:Math.round(me.v*10)/10,ft:me.ft?Math.round(me.ft*1000)/1000:0}).catch(()=>{})}
     camT+=dt;if(camT>0.25){camT=0;renderTower();if(mode==='done')showResults()}
     const o=order();$('pos').innerHTML='P'+(o.indexOf(me)+1)+'<small>/'+cars.length+'</small>';
     $('lap').textContent='Lap '+Math.min(LAPS,Math.max(1,me.lap+1))+'/'+LAPS;$('time').textContent=fmt(me.ft||rt);
@@ -452,10 +471,10 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
     $('streak').textContent=bar.streak>1?'Streak ×'+bar.streak:'';
     if(eng){const rpm=5000+7500*rp;const f=rpm/60*1.2;eng.o1.frequency.setTargetAtTime(f,ac.currentTime,0.03);eng.o2.frequency.setTargetAtTime(f*0.5,ac.currentTime,0.03);eng.f.frequency.setTargetAtTime(600+rp*2400,ac.currentTime,0.05);eng.gn.gain.setTargetAtTime(muted?0:0.035+0.03*Math.min(1,me.v/60),ac.currentTime,0.05)}
   } else if(mode==='countdown'&&eng){eng.gn.gain.setTargetAtTime(muted?0:0.03,ac.currentTime,0.1);eng.o1.frequency.setTargetAtTime(110+Math.random()*30,ac.currentTime,0.05);eng.o2.frequency.setTargetAtTime(55,ac.currentTime,0.05)}
-  for(const e of cars)placeCar(e,dt);if(me&&racing)me.m.g.rotateY(-steerNow*0.08);if(racing||mode==='countdown')updMap();
+  for(const e of cars)placeCar(e,dt);if(racing||mode==='countdown')updMap();
   for(let k=smokes.length-1;k>=0;k--){const s=smokes[k];s.life-=dt*0.7;s.scale.setScalar(1+(1-s.life)*5);s.position.y+=dt*0.8;s.material.opacity=Math.max(0,s.life*0.55);if(s.life<=0){scene.remove(s);s.material.dispose();smokes.splice(k,1)}}
   /* camera */
-  if(me&&mode!=='menu'){sample(me.d);const px=_p.x+_s.x*me.lane,pz=_p.z+_s.z*me.lane;const fx=_t.x,fz=_t.z;
+  if(me&&mode!=='menu'){let px,pz,fx,fz;if(me.free){me.ch+=wrapA(me.h-me.ch)*Math.min(1,dt*6);px=me.x;pz=me.z;fx=Math.cos(me.ch);fz=Math.sin(me.ch)}else{sample(me.d);px=_p.x+_s.x*me.lane;pz=_p.z+_s.z*me.lane;fx=_t.x;fz=_t.z}
     const cb=camMode?17:9.5,ch=camMode?8.5:3.4;const want=V(px-fx*cb,ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7));
     shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,me.v/100)*0.03;camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
     camera.lookAt(px+fx*(camMode?6:3),camMode?0.2:1.3,pz+fz*(camMode?6:3));camera.fov+=((58+Math.min(1,me.v/100)*20)-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
@@ -472,7 +491,7 @@ const mapSvg=$('map');let mapDots=null;
  mapSvg.innerHTML='<path d="'+d+'Z" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round"/><path d="'+d+'Z" fill="none" stroke="#3a3d42" stroke-width="10" stroke-linejoin="round"/><circle cx="'+P[0].x+'" cy="'+P[0].z+'" r="9" fill="#fff"/><g id="dots"></g>';mapDots=mapSvg.querySelector('#dots')}
 function updMap(){if(!mapDots)return;let h='';const hex=e=>'#'+LIVERY[cars.indexOf(e)%LIVERY.length][0].toString(16).padStart(6,'0');
  for(const e of cars){if(e===me)continue;sample(e.d);h+='<circle cx="'+_p.x.toFixed(1)+'" cy="'+_p.z.toFixed(1)+'" r="13" fill="'+hex(e)+'" stroke="#fff" stroke-width="4"/>'}
- if(me){sample(me.d);h+='<circle cx="'+_p.x.toFixed(1)+'" cy="'+_p.z.toFixed(1)+'" r="20" fill="#e10600" stroke="#fff" stroke-width="6"/>'}
+ if(me){const mx=me.free?me.x:(sample(me.d),_p.x+_s.x*me.lane),mz=me.free?me.z:_p.z+_s.z*me.lane;h+='<circle cx="'+mx.toFixed(1)+'" cy="'+mz.toFixed(1)+'" r="20" fill="#e10600" stroke="#fff" stroke-width="6"/>'}
  mapDots.innerHTML=h}
 attract();
 requestAnimationFrame(frame);
