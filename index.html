@@ -319,6 +319,23 @@ function makeCar(col,acc,tag){const g=new T.Group(),spin=new T.Group(),lean=new 
     const sp=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,transparent:true}));sp.scale.set(2.6,0.65,1);sp.position.y=2.5;g.add(sp)}
   g.scale.setScalar(1.25);scene.add(g);return{g,body,lean,spin,wheels,front:[fork],flame}}
 
+/* ---------- first-person cockpit (hands + handlebars, attached to the camera) ---------- */
+scene.add(camera);
+const fpRig=(()=>{const r=new T.Group(),bars=new T.Group();r.add(bars);r.visible=false;camera.add(r);bars.position.set(0,-0.36,-0.78);
+  const glove=stdM({color:0xf2f2f2,roughness:0.75}),sleeve=stdM({color:0xd7141a,roughness:0.7}),plate=stdM({color:0xf2f2f2,roughness:0.5}),dk=stdM({color:0x1a1b1e,roughness:0.6,metalness:0.3}),chr=stdM({color:0xb8bcc2,metalness:0.9,roughness:0.25});
+  const m=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);bars.add(o);return o};
+  m(new T.CylinderGeometry(0.018,0.018,0.84,12),dk,0,0,0,0,0,Math.PI/2);
+  m(new T.BoxGeometry(0.14,0.05,0.07),chr,0,-0.02,0.01);
+  m(new T.BoxGeometry(0.34,0.26,0.02),plate,0,-0.12,-0.08,-0.3);
+  for(const sx of[-1,1]){
+    m(new T.CylinderGeometry(0.031,0.031,0.17,12),rubber,sx*0.37,0,0,0,0,Math.PI/2);
+    m(new T.CylinderGeometry(0.032,0.032,0.55,12),chr,sx*0.11,-0.26,-0.05,0.35);
+    m(new T.BoxGeometry(0.03,0.02,0.12),dk,sx*0.3,0.03,-0.06,0,sx*0.25);
+    m(new T.BoxGeometry(0.11,0.1,0.15),glove,sx*0.37,0.025,0.03);
+    const el=V(sx*0.5,-0.34,0.46),gl=V(sx*0.37,0,0.08),dir=el.clone().sub(gl),arm=m(new T.BoxGeometry(0.1,0.1,dir.length()),sleeve,0,0,0);
+    arm.position.copy(gl).add(el).multiplyScalar(0.5);arm.quaternion.setFromUnitVectors(V(0,0,1),dir.normalize())}
+  return{r,bars,setCol(lv){sleeve.color.setHex(lv[0]);glove.color.setHex(lv[1]);plate.color.setHex(lv[1])}}})();
+
 /* ---------- smoke ---------- */
 const smokes=[];const smokeM=new T.SpriteMaterial({map:smokeT,transparent:true,depthWrite:false,opacity:0.6});
 function puff(x,y,z){const s=new T.Sprite(smokeM.clone());s.position.set(x,y,z);s.scale.set(1,1,1);s.life=1;scene.add(s);smokes.push(s)}
@@ -379,7 +396,7 @@ function startRace(go){seed=go|0;clearCars();const R=rng(seed);
   if(!list.some(e=>e.kind==='me'))list.unshift({kind:'me',name:myName()});
   let b=0;while(list.length<9&&b<BOTN.length)list.push({kind:'bot',name:BOTN[b++]});
   list.forEach((e,i)=>{const lv=LIVERY[i%LIVERY.length];e.m=makeCar(lv[0],lv[1],e.kind==='remote'?e.name:null);e.d=gridD(i);e.d0=e.d;e.lane=(i%3-1)*4.2;e.tl=e.lane;e.v=0;e.ft=0;e.vmax=41+R()*7;e.slip=0;e.nextErr=6+R()*14;Object.assign(e,{y:0,vy:0,air:false,pt:0,rot:0,stun:0,stunD:1,boost:0,item:null,useAt:0,flips:0,rollT:0});e.ph=R()*6;e.lap=0;e.laps=[];e.lapT=0;cars.push(e)});
-  me=cars.find(e=>e.kind==='me');sample(me.d);Object.assign(me,{free:true,x:_p.x+_s.x*me.lane,z:_p.z+_s.z*me.lane,h:Math.atan2(_t.z,_t.x),si:Math.floor((((me.d%L)+L)%L)/DL)%N,s:((me.d%L)+L)%L,delta:0});me.ch=me.h;
+  me=cars.find(e=>e.kind==='me');fpRig.setCol(LIVERY[cars.indexOf(me)%LIVERY.length]);sample(me.d);Object.assign(me,{free:true,x:_p.x+_s.x*me.lane,z:_p.z+_s.z*me.lane,h:Math.atan2(_t.z,_t.x),si:Math.floor((((me.d%L)+L)%L)/DL)%N,s:((me.d%L)+L)%L,delta:0});me.ch=me.h;
   Object.assign(bar,{x:0,dir:1,c:0.5,ow:0.15,gw:0.035,streak:0,best:0,cool:0,greens:0,hits:0,gear:1,cut:0});setZones();for(const k in keys)keys[k]=false;steerNow=0;
   mode='countdown';cdStart=performance.now()+600;goAt=cdStart+5000+300+R()*900;raceStart=0;camInit=false;
   show(null);$('lights').hidden=false;for(const i of $('lights').children)i.classList.remove('on');
@@ -521,7 +538,7 @@ function placeCar(e,dt){const m=e.m,y=e.y||0;let x,z,hx,hz;
   const i=Math.floor((((e.d%L)+L)%L)/DL)%N,turn=e.free?(e.delta||0)*3:(TG[(i+12)%N].x*TG[i].z-TG[(i+12)%N].z*TG[i].x)*-3;
   m.front[0].rotation.y=e.air?0:-turn*0.35;
   const lt=e.air?0:Math.max(-0.7,Math.min(0.7,turn*Math.min(1,Math.abs(e.v)/20)*1.6));m.lean.rotation.z+=(lt-m.lean.rotation.z)*Math.min(1,dt*6);
-  m.body.rotation.x=e.pt||0;
+  e.vp=(e.vp||0)+wrapA((e.pt||0)-(e.vp||0))*Math.min(1,dt*14);m.body.rotation.x=e.vp;e.turn=e.air?0:turn;
   m.spin.rotation.y=e.stun>0?(e.stun/(e.stunD||1))*TAU:0;
   m.flame.visible=(e.boost||0)>0;if(m.flame.visible)m.flame.scale.set(1,1+Math.random()*0.6,1)}
 let last=performance.now(),camT=0;
@@ -562,12 +579,13 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   for(let k=smokes.length-1;k>=0;k--){const s=smokes[k];s.life-=dt*0.7;s.scale.setScalar(1+(1-s.life)*5);s.position.y+=dt*0.8;s.material.opacity=Math.max(0,s.life*0.55);if(s.life<=0){scene.remove(s);s.material.dispose();smokes.splice(k,1)}}
   /* camera */
   if(me&&mode!=='menu'){let px,pz,fx,fz;if(me.free){me.ch+=wrapA(me.h-me.ch)*Math.min(1,dt*6);px=me.x;pz=me.z;fx=Math.cos(me.ch);fz=Math.sin(me.ch)}else{sample(me.d);px=_p.x+_s.x*me.lane;pz=_p.z+_s.z*me.lane;fx=_t.x;fz=_t.z}
-    const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;me.m.g.visible=!fp;
-    if(fp){camera.position.set(px+fx*0.35,my+1.75,pz+fz*0.35);camInit=true}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
+    const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;me.m.g.visible=!fp;fpRig.r.visible=fp;
+    if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);camera.rotation.set(a,Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
+      fpRig.r.scale.setScalar(Math.min(1,camera.aspect/1.3));fpRig.bars.rotation.y+=(-(me.turn||0)*0.35-fpRig.bars.rotation.y)*Math.min(1,dt*10);fpRig.bars.position.y=-0.36+(me.air?0:Math.sin(now*0.03)*0.004*Math.min(1,me.v/30))}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
     shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,me.v/100)*0.03;camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
-    if(fp){const pc=Math.cos(me.pt||0),ps=Math.sin(me.pt||0);camera.lookAt(px+fx*20*pc,my+1.5-20*ps,pz+fz*20*pc)}else camera.lookAt(px+fx*(far?6:3),my+(far?0.4:1.3),pz+fz*(far?6:3));camera.fov+=((60+Math.min(1,me.v/60)*16+(me.boost>0?6:0))-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
+    if(!fp)camera.lookAt(px+fx*(far?6:3),my+(far?0.4:1.3),pz+fz*(far?6:3));camera.fov+=((60+Math.min(1,me.v/60)*16+(me.boost>0?6:0))-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
     sun.target.position.set(px,0,pz);sun.position.set(px+sunDir.x*120,sunDir.y*120,pz+sunDir.z*120)}
-  else{const a=now/9000;sample(-20);camera.position.set(_p.x+Math.cos(a)*26,5+Math.sin(a*0.7)*1.5,_p.z+Math.sin(a)*26);camera.lookAt(_p.x,1,_p.z);sun.target.position.copy(_p);sun.position.set(_p.x+sunDir.x*120,sunDir.y*120,_p.z+sunDir.z*120);if(camera.fov!==55){camera.fov=55;camera.updateProjectionMatrix()}}
+  else{fpRig.r.visible=false;const a=now/9000;sample(-20);camera.position.set(_p.x+Math.cos(a)*26,5+Math.sin(a*0.7)*1.5,_p.z+Math.sin(a)*26);camera.lookAt(_p.x,1,_p.z);sun.target.position.copy(_p);sun.position.set(_p.x+sunDir.x*120,sunDir.y*120,_p.z+sunDir.z*120);if(camera.fov!==55){camera.fov=55;camera.updateProjectionMatrix()}}
   sky.position.copy(camera.position);
   renderer.render(scene,camera)}
 /* attract-mode grid behind the menu */
