@@ -200,6 +200,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="net.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -418,13 +420,14 @@ $('camb').addEventListener('click',e=>{camMode=(camMode+1)%3;e.currentTarget.blu
 /* ---------- multiplayer ---------- */
 let room=null,mp=null;
 (async()=>{try{room=window.claude&&window.claude.use?await window.claude.use('room'):null}catch(e){room=null}
-  $('mpnote').textContent=room?'Lobbies work with anyone you share this page with.':'Online lobbies are unavailable in this view. Open the shared link while signed in to Claude to play a friend.';
+  if(!room&&window.PeerRoom)room=window.PeerRoom;
+  $('mpnote').textContent=room?'Create a lobby and send your friend the code. They open this page and press Join.':'Online lobbies could not load. Check your connection and reload the page.';
   $('create').disabled=$('join').disabled=!room})();
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const myName=()=>($('name').value.trim()||'Driver').slice(0,14);
 async function enterLobby(code,host){
   career=-1;$('lnote').textContent='Connecting…';
-  try{const nr=await room.join('gp-'+code.toLowerCase());
+  try{const nr=await room.join('gp-'+code.toLowerCase(),host);
     mp={nr,code,host,peers:[],lastGo:0,offPeers:null};
     mp.offPeers=nr.onPeers(ch=>{mp.peers=ch.peers;renderLobby();watchHost()});
     mp.offHit=nr.on('hit',msg=>{const d=msg.data||{},mine=mp&&mp.peers.find(q=>q.sameTab);if(mine&&d.to===mine.peer&&me&&mode==='race')stun(me,Math.max(0.3,Math.min(2,Number(d.dur)||1)),'HIT!')});
