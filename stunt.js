@@ -223,11 +223,12 @@ function build(n){disposeWorld();S=C.genStage(n);W=C.buildWorld(S);fillLines=S.l
 
 /* ---------- bike ---------- */
 const BS=1.2;
-function makeBike(){if(bikeM)return;const lv=RU.LIVERY[0];bikeM=RU.makeCar(lv[0],lv[1]);scene.add(bikeM.g);bikeM.g.scale.setScalar(BS);bikeM.g.rotation.order='ZYX';
+let bikeKey='';
+function makeBike(){const sk=RU.skin?RU.skin():null,key=String(sk);if(bikeM&&key===bikeKey)return;if(bikeM)scene.remove(bikeM.g);bikeKey=key;const lv=RU.LIVERY[0];bikeM=RU.makeCar(lv[0],lv[1],null,sk);scene.add(bikeM.g);bikeM.g.scale.setScalar(BS);bikeM.g.rotation.order='ZYX';
   bikeM.g.traverse(o=>{if(o.isMesh){o.castShadow=true}})}
 function placeBike(b){const[R,F]=b.w,dx=F.x-R.x,dy=F.y-R.y,l=Math.hypot(dx,dy)||1,ax=dx/l,ay=dy/l,cx=(R.x+F.x)/2,cy=(R.y+F.y)/2,r=0.42*BS;
   bikeM.g.position.set(cx+ay*r,cy-ax*r,0);bikeM.g.rotation.set(0,Math.PI/2,Math.atan2(dy,dx));
-  bikeM.wheels[0].spin.rotation.x=-R.ang;bikeM.wheels[1].spin.rotation.x=-F.ang;bikeM.flame.visible=false}
+  bikeM.wheels[0].spin.rotation.x=-R.ang;bikeM.wheels[1].spin.rotation.x=-F.ang;bikeM.flame.visible=!!bikeM.hot}
 
 /* ---------- particles ---------- */
 const parts=[];
