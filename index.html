@@ -616,7 +616,7 @@ function startRace(go,k=0,tod='',wx=''){k=Math.max(0,Math.min(TRACKS.length-1,k|
   me=cars.find(e=>e.kind==='me');{const lv=LIVERY[cars.indexOf(me)%LIVERY.length],b=BIKES[save.sb],r=RIDERS[save.sr];fpRig.setCol([r.jersey!=null?r.jersey:b.body!=null?b.body:lv[0],r.jersey!=null?r.helmet:b.body!=null?b.acc:lv[1]])}sample(me.d);Object.assign(me,{free:true,x:_p.x+_s.x*me.lane,z:_p.z+_s.z*me.lane,h:Math.atan2(_t.z,_t.x),vh:Math.atan2(_t.z,_t.x),driftT:0,si:Math.floor((((me.d%L)+L)%L)/DL)%N,s:((me.d%L)+L)%L,delta:0});me.ch=me.h;
   Object.assign(bar,{x:0,dir:1,c:0.5,ow:0.15,gw:0.035,streak:0,best:0,cool:0,greens:0,hits:0,gear:1,cut:0});setZones();for(const k in keys)keys[k]=false;steerNow=0;
   mode='countdown';cdStart=performance.now()+(mp?Math.max(-2000,Math.min(3000,go+600-Date.now())):600);goAt=cdStart+5000+300+R()*900;raceStart=0;camInit=false;
-  show(null);$('lights').hidden=false;for(const i of $('lights').children)i.classList.remove('on');
+  show(null);$('lights').hidden=false;for(const g of gLights)g.visible=true;for(const i of $('lights').children)i.classList.remove('on');
   $('barwrap').style.opacity=0.45;$('hcn').textContent='0';renderTower();setTimeout(()=>{if(mode==='countdown')feedback((career>=0?'TRACK '+(k+1)+' · ':'')+TRACKS[k].name.toUpperCase(),'#fff')},300)}
 function setZones(){$('orange').style.left=((bar.c-bar.ow)*100)+'%';$('orange').style.width=(bar.ow*200)+'%';
   $('green').style.left=((bar.ow-bar.gw)/(2*bar.ow)*100)+'%';$('green').style.width=(bar.gw/bar.ow*100)+'%'}
@@ -806,7 +806,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   if(window.StuntMode&&StuntMode.active){StuntMode.frame(dt,now);return}
   if(mode==='countdown'){const k=Math.floor((now-cdStart)/1000);const ls=$('lights').children;
     for(let j=0;j<5;j++){const on=k>j&&now<goAt;if(on&&!ls[j].classList.contains('on'))beep(440,0.15,0.1);ls[j].classList.toggle('on',on);gLights[j].material.emissive.setHex(on?0xff1a0a:0);gLights[j].material.emissiveIntensity=on?3:0}
-    if(now>=goAt){mode='race';raceStart=now;$('lights').hidden=true;$('barwrap').style.opacity=1;feedback('LIGHTS OUT','#fff');beep(1320,0.3,0.12,'square');for(const g of gLights)g.material.emissive.setHex(0)}}
+    if(now>=goAt){mode='race';raceStart=now;$('lights').hidden=true;$('barwrap').style.opacity=1;feedback('LIGHTS OUT','#fff');beep(1320,0.3,0.12,'square');for(const g of gLights){g.material.emissive.setHex(0);g.visible=false}}}
   const racing=mode==='race'||mode==='done';const rt=racing?(now-raceStart)/1000:0;
   if(racing){
     if(mode==='race'&&!me.ft){bar.cool-=dt;const sw=0.9+Math.min(bar.streak,10)*0.045;bar.x+=bar.dir*sw*dt;if(bar.x>1){bar.x=2-bar.x;bar.dir=-1}if(bar.x<0){bar.x=-bar.x;bar.dir=1}$('cur').style.left=(bar.x*100)+'%';
