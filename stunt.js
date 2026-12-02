@@ -152,6 +152,12 @@ function strip(pts,z0,z1,uScale,yOff=0){const pos=[],nor=[],uv=[],idx=[];let s=0
     uv.push(s/uScale,0,s/uScale,1,(s+l)/uScale,0,(s+l)/uScale,1);s+=l;
     idx.push(base,base+2,base+1,base+1,base+2,base+3)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g}
+/* soil cut face: the profile only moves forward in x, so build it as columns down to the bottom
+   (a polygon triangulator can silently drop the whole face on long jagged stages) */
+function faceGeo(L,bot,z){const pos=[],nor=[],uv=[],idx=[];
+  for(let i=0;i<L.length;i++){const p=L[i],v=pos.length/3;pos.push(p.x,p.y,z,p.x,bot,z);nor.push(0,0,1,0,0,1);uv.push(p.x,p.y,p.x,bot);
+    if(i)idx.push(v-2,v-1,v,v,v-1,v+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g}
 function pineGeo(){const parts=[];const t=new T.CylinderGeometry(0.18,0.28,2.2,6);t.translate(0,1.1,0);parts.push([t,0x4a3424]);
   for(let k=0;k<4;k++){const c=new T.ConeGeometry(2.3-k*0.45,3-k*0.35,9);c.translate(0,2.6+k*1.55,0);const p=c.attributes.position;for(let i=0;i<p.count;i++){const j=Math.sin(i*12.9898+k)*0.12;p.setX(i,p.getX(i)*(1+j));p.setZ(i,p.getZ(i)*(1-j))}c.computeVertexNormals();parts.push([c,0xffffff])}return parts}
 function broadGeo(){const parts=[];const t=new T.CylinderGeometry(0.2,0.32,3,6);t.translate(0,1.5,0);parts.push([t,0x4d3a2a]);
@@ -174,8 +180,7 @@ function build(n){disposeWorld();S=C.genStage(n);W=C.buildWorld(S);fillLines=S.l
   tx.dirt.repeat.set(1,1);tx.soil.repeat.set(1/10,1/10);tx.field.repeat.set(1/14,1/14);
   for(const L of fillLines){
     const top=new T.Mesh(strip(L,-2.6,2.6,7),dirtM);top.receiveShadow=true;world.add(top);
-    const bot=S.minY-40,sh=new T.Shape();sh.moveTo(L[0].x,bot);for(const p of L)sh.lineTo(p.x,p.y);sh.lineTo(L[L.length-1].x,bot);
-    const fg=new T.ShapeGeometry(sh);fg.translate(0,0,2.6);const face=new T.Mesh(fg,soilM);world.add(face);
+    const fg=faceGeo(L,S.minY-40,2.6);const face=new T.Mesh(fg,soilM);world.add(face);
     /* lip of grass hanging over the cut face */
     const lip=new T.Mesh(strip(L,2.6,2.75,7,-0.02),stdM({map:tx.field,roughness:1}));world.add(lip);
     /* field behind the track, world-mapped uv */

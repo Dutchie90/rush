@@ -157,7 +157,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <div id="menu" class="panel">
-  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.11</span></h1>
+  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.12</span></h1>
   <p>9 riders. 3 laps. Big air, dirty tricks.</p>
   <label for="name">Driver name</label>
   <input id="name" maxlength="14" value="Driver" autocomplete="off">
@@ -226,7 +226,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="net.js?v=5"></script>
+<script src="net.js?v=6"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -537,17 +537,23 @@ let room=null,mp=null;
   $('create').disabled=$('join').disabled=!room})();
 const CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const myName=()=>($('name').value.trim()||'Driver').slice(0,14);
+/* one id per browser tab (kept across reloads) so a player who joins twice only shows up once */
+const myCid=(()=>{let c='';try{c=sessionStorage.getItem('rush-cid')||''}catch(e){}if(!/^[a-z0-9]{8,16}$/.test(c)){c=Math.random().toString(36).slice(2,12).padEnd(10,'0');try{sessionStorage.setItem('rush-cid',c)}catch(e){}}return c})();
+let joining=false;
 async function enterLobby(code,host){
-  career=-1;$('lnote').textContent='Connecting…';
+  if(joining)return;joining=true;$('create').disabled=$('join').disabled=true;leaveMp();
+  career=-1;$('lnote').textContent='Connecting…';$('mpnote').textContent='Connecting…';
   try{const nr=await room.join('gp-'+code.toLowerCase(),host);
     mp={nr,code,host,peers:[],lastGo:0,offPeers:null,tr:Math.max(0,Math.min(TRACKS.length-1,$('ltrack').value|0)),tod:TOD[$('ltod').value]?$('ltod').value:'',wx:WXN[$('lwx').value]?$('lwx').value:''};
     mp.offPeers=nr.onPeers(ch=>{mp.peers=ch.peers;renderLobby();watchHost()});
     mp.offHit=nr.on('hit',msg=>{const d=msg.data||{},mine=mp&&mp.peers.find(q=>q.sameTab);if(mp&&mp.host&&typeof d.to==='string'&&d.to.slice(0,4)==='bot:'&&mode==='race'){const b=cars.find(c=>c.kind==='bot'&&'bot:'+c.name===d.to);if(b)stun(b,Math.max(0.3,Math.min(2,Number(d.dur)||1)),'');return}if(mine&&d.to===mine.peer&&me&&mode==='race')stun(me,Math.max(0.3,Math.min(2,Number(d.dur)||1)),'HIT!')});
-    await nr.presence(host?{nm:myName(),h:host,ph:'lobby',tr:mp.tr,tod:mp.tod,wx:mp.wx,ver:5,sk:mySkinArr()}:{nm:myName(),h:host,ph:'lobby',ver:5,sk:mySkinArr()});
+    await nr.presence(host?{nm:myName(),h:host,ph:'lobby',tr:mp.tr,tod:mp.tod,wx:mp.wx,ver:5,sk:mySkinArr(),cid:myCid}:{nm:myName(),h:host,ph:'lobby',ver:5,sk:mySkinArr(),cid:myCid});
     show('lobby');$('lcode').textContent=code;renderLobby();
     if(!host)setTimeout(()=>{if(mp&&!mp.peers.some(p=>p.presence&&p.presence.h))$('lnote').textContent='No host here yet. Check the code, or wait for your friend to open the lobby.'},4000);
-  }catch(e){mp=null;show('menu');$('mpnote').textContent='Could not join that lobby ('+(e&&e.code||'error')+'). Try again.'}}
-function humans(){if(!mp)return[];return mp.peers.filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.nm==='string').slice().sort((a,b)=>a.peer<b.peer?-1:1)}
+  }catch(e){leaveMp();show('menu');$('mpnote').textContent='Could not join that lobby ('+(e&&e.code||'error')+'). Try again.'}
+  finally{joining=false;$('create').disabled=$('join').disabled=!room}}
+function humans(){if(!mp)return[];const hs=mp.peers.filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.nm==='string').slice().sort((a,b)=>(b.sameTab-a.sameTab)||(a.peer<b.peer?-1:1)),ids=new Set();
+  return hs.filter(p=>{const c=p.presence.cid;if(typeof c!=='string'||!c)return true;if(ids.has(c))return false;ids.add(c);return true}).sort((a,b)=>a.peer<b.peer?-1:1)}
 function renderLobby(){if(!mp)return;const ul=$('plist');ul.textContent='';
   for(const p of humans()){const li=document.createElement('li');li.textContent=String(p.presence.nm).slice(0,14)+(p.sameTab?' (you)':'');const s=document.createElement('span');s.textContent=p.presence.h?'Host':'Driver';li.appendChild(s);ul.appendChild(li)}
   $('lstart').hidden=!mp.host;$('lopts').hidden=!mp.host;
@@ -878,8 +884,8 @@ try{const n=localStorage.getItem('glgp-name');if(n)$('name').value=n.slice(0,14)
 $('name').addEventListener('change',()=>{try{localStorage.setItem('glgp-name',myName())}catch(e){}});
 }
 </script>
-<script src="stunt-core.js?v=5"></script>
-<script src="stunt.js?v=5"></script>
+<script src="stunt-core.js?v=6"></script>
+<script src="stunt.js?v=6"></script>
 
 </body>
 </html>
