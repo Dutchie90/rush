@@ -138,7 +138,7 @@ const smokeT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;
 /* ---------- build a stage ---------- */
 let S=null,W=null,fillLines=[],curTheme=null,bikeM=null,flags=[],finishX=0;
 const stdM=o=>new T.MeshStandardMaterial(o);
-function disposeWorld(){world.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)m.dispose()});while(world.children.length)world.remove(world.children[0])}
+function disposeWorld(){world.traverse(o=>{if(o.isInstancedMesh&&o.dispose)o.dispose();if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)m.dispose()});while(world.children.length)world.remove(world.children[0])}
 function fillOf(line){const out=[];for(const p of line)if(p.lp<0)out.push(p);return out}
 function profY(x){let best=null;for(const L of fillLines)for(let i=0;i+1<L.length;i++){const a=L[i],b=L[i+1];if(b.x-a.x<0.05)continue;if(x>=a.x&&x<=b.x){const y=a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x);if(best===null||y>best)best=y}}return best}
 function strip(pts,z0,z1,uScale,yOff=0){const pos=[],nor=[],uv=[],idx=[];let s=0;
@@ -229,7 +229,7 @@ function build(n){disposeWorld();S=C.genStage(n);W=C.buildWorld(S);fillLines=S.l
 /* ---------- bike ---------- */
 const BS=1.2;
 let bikeKey='';
-function makeBike(){const sk=RU.skin?RU.skin():null,key=String(sk);if(bikeM&&key===bikeKey)return;if(bikeM)scene.remove(bikeM.g);bikeKey=key;const lv=RU.LIVERY[0];bikeM=RU.makeCar(lv[0],lv[1],null,sk);scene.add(bikeM.g);bikeM.g.scale.setScalar(BS);bikeM.g.rotation.order='ZYX';
+function makeBike(){const sk=RU.skin?RU.skin():null,key=String(sk);if(bikeM&&key===bikeKey)return;if(bikeM){scene.remove(bikeM.g);if(RU.disposeObj)RU.disposeObj(bikeM.g)}bikeKey=key;const lv=RU.LIVERY[0];bikeM=RU.makeCar(lv[0],lv[1],null,sk);scene.add(bikeM.g);bikeM.g.scale.setScalar(BS);bikeM.g.rotation.order='ZYX';
   bikeM.g.traverse(o=>{if(o.isMesh){o.castShadow=true}})}
 function placeBike(b){const[R,F]=b.w,dx=F.x-R.x,dy=F.y-R.y,l=Math.hypot(dx,dy)||1,ax=dx/l,ay=dy/l,cx=(R.x+F.x)/2,cy=(R.y+F.y)/2,r=0.42*BS;
   bikeM.g.position.set(cx+ay*r,cy-ax*r,0);bikeM.g.rotation.set(0,Math.PI/2,Math.atan2(dy,dx));
@@ -325,5 +325,7 @@ function frame(dt,now){
     sun.target.position.set(cx,cy,0);const sd=skyU.sun.value;sun.position.set(cx+sd.x*80,cy+sd.y*80,sd.z*80)}
   sky.position.copy(camera.position);
   renderer.render(scene,camera)}
+/* if the browser drops the GPU context (low memory on phones), rebuild the stage once it comes back */
+renderer.domElement.addEventListener('webglcontextrestored',()=>{if(S&&game.on){curTheme=null;build(S.n);for(let i=0;i<=game.cpI&&i<flags.length;i++)flags[i].f.material.color.setHex(0x18d26e);game.camInit=false}});
 window.StuntMode={get active(){return game.on},frame,openSelect};
 })();

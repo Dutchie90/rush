@@ -25,13 +25,16 @@ function makeNr(peer,isHost,hostConn){
       const gone=()=>{if(conns.get(c.peer)!==c)return;drop(c.peer)};
       c.on('close',gone);c.on('error',gone)});
     /* the same player (same tab) joining twice, e.g. a double tap on Join or a reload: keep only the newest */
-    const dedupe=id=>{const cid=pres[id]&&pres[id].cid;if(typeof cid!=='string'||!cid)return;
-      for(const k of Object.keys(pres))if(k!==id&&k!==me&&pres[k]&&pres[k].cid===cid){const cc=conns.get(k);drop(k);if(cc)try{cc.close()}catch(e){}}};
+    /* also: a player who comes back from a new tab (new id) while their old connection is still hanging around
+       with the same name and has gone quiet */
+    const dedupe=id=>{const p=pres[id];if(!p)return;const cid=typeof p.cid==='string'&&p.cid?p.cid:null,nm=typeof p.nm==='string'?p.nm:null,now=Date.now();
+      for(const k of Object.keys(pres)){if(k===id||k===me||!pres[k])continue;const q=pres[k],cq=conns.get(k),quiet=seen.has(k)?now-seen.get(k)>6000:!(cq&&cq.open);
+        if((cid&&q.cid===cid)||(nm&&q.nm===nm&&quiet)){const cc=conns.get(k);drop(k);if(cc)try{cc.close()}catch(e){}}}};
     /* guests whose tab vanished without a clean close (only guests that send heartbeats, so older builds are never kicked) */
     hb=setInterval(()=>{const now=Date.now();for(const c of conns.values())if(c.open)try{c.send({t:'hb'})}catch(e){}
-      for(const[k,t]of seen)if(now-t>40000){const cc=conns.get(k);drop(k);if(cc)try{cc.close()}catch(e){}}},3000);
+      for(const[k,t]of seen)if(now-t>12000){const cc=conns.get(k);drop(k);if(cc)try{cc.close()}catch(e){}}},3000);
   }else{
-    hb=setInterval(()=>{if(hostConn.open)try{hostConn.send({t:'hb'})}catch(e){}},3000);
+    const beat=()=>{if(hostConn.open)try{hostConn.send({t:'hb'})}catch(e){}};beat();hb=setInterval(beat,3000);
     hostConn.on('data',m=>{if(!isObj(m))return;
       if(m.t==='peers'&&isObj(m.p)){for(const k of Object.keys(pres))if(k!==me)delete pres[k];for(const k of Object.keys(m.p))if(k!==me&&isObj(m.p[k]))pres[k]=m.p[k];schedule()}
       else if(m.t==='emit'&&typeof m.ev==='string')fireEv(m.ev,m.data,m.from)});
