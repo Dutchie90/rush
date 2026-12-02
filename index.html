@@ -157,7 +157,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <div id="menu" class="panel">
-  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.14</span></h1>
+  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.15</span></h1>
   <p>9 riders. 3 laps. Big air, dirty tricks.</p>
   <label for="name">Driver name</label>
   <input id="name" maxlength="14" value="Driver" autocomplete="off">
@@ -176,7 +176,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <br><b style="color:var(--ink)">Ramps:</b> in the air hold W to front flip or S to backflip. Each full flip you land gives you nitro. Land crooked and you crash.
     <br><b style="color:var(--ink)">Item boxes:</b> ride through one, then press Space to use it. Rocket hits the rider ahead, Oil Slick spins out whoever follows, Shockwave stuns everyone close in front, Nitro is a boost.
     <br><b style="color:var(--ink)">Career:</b> 8 tracks in order, top 3 unlocks the next. Collect gold coins on the track (some float above the ramps), earn 2 per flip and more for finishing high. Spend them in the garage.
-    <br><b style="color:var(--ink)">Free Run:</b> ride down an endless forest hill. You have one heart: hit a tree or land a jump crooked and the run is over. Your score is how many seconds you last.
+    <br><b style="color:var(--ink)">Free Run:</b> race down an endless, twisting forest trail full of trees, rocks and logs. You have one heart: hit a tree or land a jump crooked and the run is over. Your score is how many seconds you last.
     <br><b style="color:var(--ink)">Stunt Run:</b> 50 side-on stunt stages with loops. Gas, brake and lean to pull wheelies, land jumps and flip for time.</div>
 </div>
 
@@ -877,7 +877,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   for(let k=smokes.length-1;k>=0;k--){const s=smokes[k];s.life-=dt*0.7;s.scale.setScalar(1+(1-s.life)*5);s.position.y+=dt*0.8;s.material.opacity=Math.max(0,s.life*0.55);if(s.life<=0){scene.remove(s);s.material.dispose();smokes.splice(k,1)}}
   /* camera */
   if(me&&mode!=='menu'){let px,pz,fx,fz;if(me.free){me.ch+=wrapA(me.h-me.ch)*Math.min(1,dt*6);px=me.x;pz=me.z;fx=Math.cos(me.ch);fz=Math.sin(me.ch)}else{sample(me.d);px=_p.x+_s.x*me.lane;pz=_p.z+_s.z*me.lane;fx=_t.x;fz=_t.z}
-    const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;me.m.g.visible=!fp;fpRig.r.visible=fp;
+    const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;me.m.g.visible=!fp;fpRig.r.visible=fp;if(fp&&fpRig.r.parent!==camera)camera.add(fpRig.r);
     if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);camera.rotation.set(a,Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
       fpRig.r.scale.setScalar(Math.min(1,camera.aspect/1.3));{const st=me.stun>0?0:steerNow*(me.air?0.35:1)*(me.driftT?-0.6:1),want=-st*(0.22+0.38/(1+Math.abs(me.v)/22));fpRig.cur+=(want-fpRig.cur)*Math.min(1,dt*14);fpRig.setSteer(fpRig.cur,-fpRig.cur*0.15)}fpRig.bars.position.y=-0.36+(me.air?0:Math.sin(now*0.03)*0.004*Math.min(1,me.v/30))}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
     shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,me.v/100)*0.03;camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
@@ -908,6 +908,7 @@ function updMap(){if(!mapDots)return;const u=mapU;let h='';const hex=e=>'#'+LIVE
 buildMap();attract();
 window.RUSH={renderer,makeCar,disposeObj,LIVERY,skin:()=>mySkinArr(),beep,audioInit:()=>audioInit(),eng:()=>eng,ac:()=>ac,muted:()=>muted,
   addCoins(n){save.coins+=n;persist()},
+  fp:fpRig,fpSetup(){const lv=LIVERY[0],b=BIKES[save.sb]||BIKES[0],r=RIDERS[save.sr]||RIDERS[0];fpRig.setCol([r.jersey!=null?r.jersey:b.body!=null?b.body:lv[0],r.jersey!=null?r.helmet:b.body!=null?b.acc:lv[1]]);return fpRig},
   enterStunt(){paused=false;leaveMp();clearCars();mode='stunt';me=null;career=-1;if(eng)eng.gn.gain.value=0;show(null)},
   exitStunt(){mode='menu';if(eng)eng.gn.gain.value=0;attract();show('menu')}};
 $('freeb').onclick=()=>{audioInit();if(window.FreeRun)FreeRun.start()};
@@ -919,7 +920,7 @@ $('name').addEventListener('change',()=>{try{localStorage.setItem('glgp-name',my
 </script>
 <script src="stunt-core.js?v=7"></script>
 <script src="stunt.js?v=7"></script>
-<script src="freerun.js?v=1"></script>
+<script src="freerun.js?v=2"></script>
 
 </body>
 </html>
