@@ -4,7 +4,7 @@
 'use strict';
 const RU=window.RUSH;if(!RU||!window.THREE)return;
 const T=THREE,renderer=RU.renderer,$=id=>document.getElementById(id),TAU=Math.PI*2;
-const SL=0.2,HW=8,RL=9,RH=2.6,RW=3.2,GRAV=22,WB=3.6,CAP=800,RCAP=200,LCAP=120;
+const BS=0.85,BK=BS/1.25,SL=0.2,HW=8,RL=9,RH=2.6,RW=3.2,GRAV=22,WB=3.6,CAP=800,RCAP=200,LCAP=120;
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const gy=z=>z*SL; /* ground height at world z; downhill is -z, s = -z is distance down the hill */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -147,7 +147,7 @@ function clearParts(){for(const p of parts){scene.remove(p.s);p.s.material.dispo
 
 /* ---------- bike ---------- */
 let bike=null,bikeKey='',fp=null;
-function makeBike(){const sk=RU.skin?RU.skin():null,key=String(sk);if(bike&&key===bikeKey)return;if(bike){scene.remove(bike.g);if(RU.disposeObj)RU.disposeObj(bike.g)}bikeKey=key;const lv=RU.LIVERY[0];bike=RU.makeCar(lv[0],lv[1],null,sk);scene.add(bike.g)}
+function makeBike(){const sk=RU.skin?RU.skin():null,key=String(sk);if(bike&&key===bikeKey)return;if(bike){scene.remove(bike.g);if(RU.disposeObj)RU.disposeObj(bike.g)}bikeKey=key;const lv=RU.LIVERY[0];bike=RU.makeCar(lv[0],lv[1],null,sk);bike.g.scale.setScalar(BS);scene.add(bike.g)}
 
 /* ---------- state ---------- */
 const game={on:false};let paused=false,b=null,run=null,gen=null,R=Math.random,steer=0,shake=0,view=0,camInit=false,runId=0;
@@ -209,12 +209,12 @@ function gameOver(){const t=run.t,pb=t>sv.best,prev=sv.best;if(pb)sv.best=+t.toF
 
 /* ---------- physics ---------- */
 function rampU(){for(const r of ramps){const px=b.x-r.x,pz=b.z-r.z,u=px*r.dx+pz*r.dz;if(u<0||u>=RL)continue;if(Math.abs(-px*r.dz+pz*r.dx)<RW+0.2)return u}return null}
-function drive(dt){const st=(K('R')?1:0)-(K('L')?1:0);steer+=(st-steer)*Math.min(1,dt*8);
+function drive(dt){const st=(K('R')?1:0)-(K('L')?1:0);steer+=(st-steer)*Math.min(1,dt*4);
   /* throttle is automatic: the bike keeps pulling toward a top speed that rises the longer you last; S brakes */
   const ctl=!b.air,vmax=34+Math.min(32,run.t*0.35);
   if(ctl){if(K('B'))b.v=Math.max(10,b.v-30*dt);else if(b.v<vmax)b.v+=22*Math.max(0.15,1-b.v/vmax)*dt;else b.v-=4*dt}
   run.top=Math.max(run.top||0,b.v);
-  const dmax=0.5/(1+Math.abs(b.v)/24);b.delta=steer*dmax;
+  const dmax=0.3/(1+Math.abs(b.v)/24);b.delta=steer*dmax;
   b.h+=b.v*Math.tan(b.delta)/WB*(b.air?0.3:1)*dt;const ta=trackAng(-b.z),off=Math.max(-1.2,Math.min(1.2,wrapA(b.h-ta)));b.h=ta+off;
   b.x+=Math.cos(b.h)*b.v*dt;b.z+=Math.sin(b.h)*b.v*dt;
   if(Math.abs(lat(b.x,b.z))>HW+4.5)crash('OFF TRACK')}
@@ -281,7 +281,7 @@ function frame(dt,now){
   /* bike */
   const m=bike,wy=gy(b.z)+b.y,hx=Math.cos(b.h),hz=Math.sin(b.h);
   m.g.position.set(b.x,wy,b.z);m.g.lookAt(b.x+hx,wy+SL*hz,b.z+hz);
-  if(!paused){if(!b.air)for(const w of m.wheels)w.spin.rotation.x+=b.v*dt/w.r;
+  if(!paused){if(!b.air)for(const w of m.wheels)w.spin.rotation.x+=b.v*dt/(w.r*BK);
     const turn=(b.delta||0)*3;m.front[0].rotation.y=b.air?0:-turn*0.35;
     const lt=b.air?0:Math.max(-0.7,Math.min(0.7,turn*Math.min(1,Math.abs(b.v)/20)*1.6));m.lean.rotation.z+=(lt-m.lean.rotation.z)*Math.min(1,dt*6);
     b.vp+=wrapA(b.pt-b.vp)*Math.min(1,dt*14);m.body.rotation.x=b.vp;
@@ -292,15 +292,15 @@ function frame(dt,now){
   const fx=Math.cos(b.ch),fz=Math.sin(b.ch),isFP=view===1&&!!fp&&!run.over;
   m.g.visible=!isFP;if(fp){fp.r.visible=isFP;if(isFP&&fp.r.parent!==camera)camera.add(fp.r)}
   if(!paused)shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,b.v/100)*0.04;
-  if(isFP){const a=-(b.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;
-    camera.position.set(b.x+fx*fw,wy+1+up,b.z+fz*fw);camera.rotation.set(a+Math.atan(SL*fz),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
+  if(isFP){const a=-(b.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=(0.78*ca+0.3*sa)*BK,fw=(0.3*ca-0.78*sa)*BK;
+    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);camera.rotation.set(a+Math.atan(SL*fz),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
     camera.position.x+=(Math.random()-.5)*sk*0.5;camera.position.y+=(Math.random()-.5)*sk*0.5;camInit=false;
     fp.r.scale.setScalar(Math.min(1,camera.aspect/1.3));const want=-steer*(b.air?0.35:1)*(0.22+0.38/(1+Math.abs(b.v)/22));fp.cur+=(want-fp.cur)*Math.min(1,dt*14);fp.setSteer(fp.cur,-fp.cur*0.15);
     fp.bars.position.y=-0.36+(b.air?0:Math.sin(now*0.03)*0.005*Math.min(1,b.v/30))}
-  else{const far=view===2,cb=far?13:6.5,chh=far?6.5:2.5,cz=b.z-fz*cb;tmpV.set(b.x-fx*cb,gy(cz)+b.y*0.85+chh,cz);
+  else{const far=view===2,cb=far?11:5,chh=far?5.5:1.9,cz=b.z-fz*cb;tmpV.set(b.x-fx*cb,gy(cz)+b.y*0.85+chh,cz);
     if(!camInit){camPos.copy(tmpV);camInit=true}else camPos.lerp(tmpV,1-Math.exp(-dt*7));
     camera.position.copy(camPos);camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
-    const lz=b.z+fz*(far?6:3);camera.lookAt(b.x+fx*(far?6:3),gy(lz)+b.y+(far?0.4:1.3),lz)}
+    const lz=b.z+fz*(far?6:3);camera.lookAt(b.x+fx*(far?6:3),gy(lz)+b.y+(far?0.3:0.9),lz)}
   camera.fov+=((62+Math.min(1,b.v/60)*20)-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
   sun.target.position.set(b.x,wy,b.z);sun.position.set(b.x+SUN.x*120,wy+SUN.y*120,b.z+SUN.z*120);
   sky.position.copy(camera.position);
