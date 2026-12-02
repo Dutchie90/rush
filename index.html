@@ -133,6 +133,45 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #rcoins{background:rgba(255,200,26,.1);border:1px solid rgba(255,200,26,.3);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px;color:var(--ink)}
 #rcoins .tot{font:italic 900 20px "Titillium Web",sans-serif;color:#ffd75a;display:block;margin-top:4px}
 #rcoins .unl{color:var(--green);font-weight:700;display:block;margin-top:4px}
+/* main menu */
+#menu{padding:24px 24px 18px;border-top:4px solid var(--red)}
+.mhead{display:flex;align-items:baseline;gap:12px}
+.mhead h1{font-size:64px;margin:0;text-shadow:0 4px 24px rgba(225,6,0,.35)}
+.mver{font:700 13px "Titillium Web",sans-serif;color:var(--dim);letter-spacing:.06em;border:1px solid var(--line);border-radius:20px;padding:2px 9px}
+.mtag{margin:2px 0 14px!important;font-size:16px!important}
+.mname{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.mname label{margin:0;white-space:nowrap}
+.modes{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.mode{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;min-height:92px;padding:14px 16px;text-align:left;border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .12s,filter .15s,box-shadow .15s}
+.mode:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.mode b{font:italic 900 26px/1 "Titillium Web",sans-serif;letter-spacing:-.01em}
+.mode span{font-size:13px;font-weight:600;opacity:.85}
+.mode::after{content:"";position:absolute;right:-18px;top:-18px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.08)}
+.m-career{background:linear-gradient(135deg,#ff2a1f,#9c0400)}
+.m-quick{background:linear-gradient(135deg,#2f6fe0,#163a86)}
+.m-free{background:linear-gradient(135deg,#22b866,#0e5c32)}
+.m-stunt{background:linear-gradient(135deg,#ff9f1a,#9a5200)}
+.mrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.mjoin{margin-top:4px}
+.mother{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.mother h3{margin:0 0 10px!important}
+.game{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border-radius:12px;background:linear-gradient(135deg,rgba(255,200,60,.16),rgba(255,120,60,.08));border:1px solid rgba(255,200,60,.35);color:var(--ink);text-decoration:none;transition:transform .12s,filter .15s}
+.game:hover{transform:translateY(-2px);filter:brightness(1.15)}
+.game:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.gicon{flex:none;width:46px;height:46px;border-radius:10px;background:#3a2414 radial-gradient(ellipse 42% 30% at 50% 50%,#8a4a22 0 60%,transparent 62%);position:relative}
+.gicon::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:18px;margin:-9px 0 0 -1.5px;border-radius:2px;background:#4a260f;transform:rotate(20deg)}
+.gtxt{flex:1;display:flex;flex-direction:column}
+.gtxt b{font:italic 900 20px/1.1 "Titillium Web",sans-serif}
+.gtxt small{color:var(--dim);font-size:13px}
+.game em{font-style:normal;font-weight:700;color:#ffd75a;white-space:nowrap}
+details.howto summary{cursor:pointer;font-weight:700;color:var(--ink);list-style:none}
+details.howto summary::-webkit-details-marker{display:none}
+details.howto summary::before{content:"▸ ";color:var(--dim)}
+details.howto[open] summary::before{content:"▾ "}
+details.howto ul{margin:10px 0 0;padding-left:18px}
+details.howto li{margin-bottom:6px}
+details.howto li b{color:var(--ink)}
+@media (max-width:520px){.mhead h1{font-size:50px}.mode{min-height:80px;padding:12px}.mode b{font-size:21px}.mrow{grid-template-columns:1fr}.mname{flex-direction:column;align-items:stretch;gap:6px}}
 @media (hover:none),(max-width:700px){#touch{display:grid}#hint{display:none}}
 @media (max-width:700px){#map{width:120px;height:110px;top:170px}#tower{display:none}#pos{font-size:34px}#spd{font-size:38px}.tr{min-width:118px}#lights{top:24%}}
 @media (prefers-reduced-motion:reduce){#fb.pop{animation-duration:.01s}}
@@ -156,28 +195,43 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
 </div>
 
-<div id="menu" class="panel">
-  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.17</span></h1>
-  <p>9 riders. 3 laps. Big air, dirty tricks.</p>
-  <label for="name">Driver name</label>
-  <input id="name" maxlength="14" value="Driver" autocomplete="off">
-  <div class="row" style="margin-top:16px">
-    <button class="go" id="careerb">Career</button>
-    <button class="sec" id="solo">Quick race</button>
-    <button class="sec" id="create">Create lobby</button>
-    <button class="sec" id="shopb">Customize</button>
-    <button class="sec" id="freeb" style="flex:1 1 180px;background:#1c6b3e">Free Run · endless downhill</button>
-    <button class="sec" id="stuntb" style="flex:1 1 180px;background:#7a4a00">Stunt Run · 50 stages</button>
+<div id="menu" class="panel wide">
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.18</span></div>
+  <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
+  <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
+  <div class="modes">
+    <button class="mode m-career" id="careerb"><b>Career</b><span>8 tracks · win to unlock the next</span></button>
+    <button class="mode m-quick" id="solo"><b>Quick race</b><span>3 laps against 8 bots</span></button>
+    <button class="mode m-free" id="freeb"><b>Free Run</b><span>Endless downhill · one heart</span></button>
+    <button class="mode m-stunt" id="stuntb"><b>Stunt Run</b><span>50 side-on stunt stages</span></button>
   </div>
-  <label for="code">Have a join code?</label>
-  <div class="row"><input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off"><button id="join">Join</button></div>
-  <div class="note" id="mpnote">Checking multiplayer…</div>
-  <div class="howto"><b style="color:var(--ink)">W</b> gas · <b style="color:var(--ink)">S</b> brake · <b style="color:var(--ink)">A / D</b> steer. Brake before corners or you slide wide. Hold <b style="color:var(--ink)">Shift</b> while steering to drift; hold it long enough and you get a boost when you let go.
-    <br><b style="color:var(--ink)">Ramps:</b> in the air hold W to front flip or S to backflip. Each full flip you land gives you nitro. Land crooked and you crash.
-    <br><b style="color:var(--ink)">Item boxes:</b> ride through one, then press Space to use it. Rocket hits the rider ahead, Oil Slick spins out whoever follows, Shockwave stuns everyone close in front, Nitro is a boost.
-    <br><b style="color:var(--ink)">Career:</b> 8 tracks in order, top 3 unlocks the next. Collect gold coins on the track (some float above the ramps), earn 2 per flip and more for finishing high. Spend them in the garage.
-    <br><b style="color:var(--ink)">Free Run:</b> race down an endless, twisting forest trail full of trees, rocks and logs. You have one heart: hit a tree or land a jump crooked and the run is over. Your score is how many seconds you last.
-    <br><b style="color:var(--ink)">Stunt Run:</b> 50 side-on stunt stages with loops. Gas, brake and lean to pull wheelies, land jumps and flip for time.</div>
+  <div class="mrow">
+    <button class="sec" id="shopb">Customize bike &amp; rider</button>
+    <button class="sec" id="create">Create online lobby</button>
+  </div>
+  <div class="mjoin"><label for="code">Have a join code?</label>
+    <div class="row"><input id="code" maxlength="5" placeholder="ABCDE" autocomplete="off"><button id="join">Join</button></div>
+    <div class="note" id="mpnote">Checking multiplayer…</div></div>
+  <div class="mother">
+    <h3>Try Holland's Other Games!</h3>
+    <a class="game" href="https://dutchie90.github.io/bean-boulevard/" target="_blank" rel="noopener">
+      <i class="gicon" aria-hidden="true"></i>
+      <span class="gtxt"><b>Bean Boulevard</b><small>A 3D obstacle course game</small></span>
+      <em>Play ↗</em>
+    </a>
+  </div>
+  <details class="howto"><summary>How to play</summary>
+    <ul>
+      <li><b>Racing:</b> W gas · S brake · A / D steer. Brake before corners or you slide wide. Hold Shift while steering to drift; hold it long enough and you get a boost when you let go.</li>
+      <li><b>Ramps:</b> in the air hold W to front flip or S to backflip. Each full flip you land gives you nitro. Land crooked and you crash.</li>
+      <li><b>Item boxes:</b> ride through one, then press Space to use it. Rocket hits the rider ahead, Oil Slick spins out whoever follows, Shockwave stuns everyone close in front, Nitro is a boost.</li>
+      <li><b>Career:</b> 8 tracks in order, top 3 unlocks the next. Grab coins on the track, earn 2 per flip and more for finishing high. Spend them in the garage.</li>
+      <li><b>Free Run:</b> an endless, twisting forest trail with trees, rocks, logs and big drops. The bike rides itself forward; steer, brake and press Space to bunny hop. One heart: your score is how many seconds you last.</li>
+      <li><b>Stunt Run:</b> 50 side-on stages with loops. Gas, brake and lean to pull wheelies, land jumps and flip for time.</li>
+      <li><b>Esc</b> pauses · <b>C</b> changes the camera · <b>M</b> mutes.</li>
+    </ul>
+  </details>
+</div>
 </div>
 
 <div id="lobby" class="panel" hidden>
