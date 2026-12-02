@@ -157,7 +157,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <div id="menu" class="panel">
-  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.16</span></h1>
+  <h1>RUSH<b>.</b> <span id="ver" style="font:700 15px 'Titillium Web',sans-serif;color:var(--dim);vertical-align:middle;letter-spacing:.04em">v1.17</span></h1>
   <p>9 riders. 3 laps. Big air, dirty tricks.</p>
   <label for="name">Driver name</label>
   <input id="name" maxlength="14" value="Driver" autocomplete="off">
@@ -908,6 +908,7 @@ function updMap(){if(!mapDots)return;const u=mapU;let h='';const hex=e=>'#'+LIVE
 buildMap();attract();
 window.RUSH={renderer,makeCar,disposeObj,LIVERY,skin:()=>mySkinArr(),beep,audioInit:()=>audioInit(),eng:()=>eng,ac:()=>ac,muted:()=>muted,
   addCoins(n){save.coins+=n;persist()},
+  look(){const lv=LIVERY[0],b=BIKES[save.sb]||BIKES[0],r=RIDERS[save.sr]||RIDERS[0],body=b.body!=null?b.body:lv[0],acc=b.body!=null?b.acc:lv[1];return r.jersey!=null?{jersey:r.jersey,helmet:r.helmet,pants:r.pants,body,acc}:{jersey:body,helmet:acc,pants:0x24262b,body,acc}},
   fp:fpRig,fpSetup(){const lv=LIVERY[0],b=BIKES[save.sb]||BIKES[0],r=RIDERS[save.sr]||RIDERS[0];fpRig.setCol([r.jersey!=null?r.jersey:b.body!=null?b.body:lv[0],r.jersey!=null?r.helmet:b.body!=null?b.acc:lv[1]]);return fpRig},
   enterStunt(){paused=false;leaveMp();clearCars();mode='stunt';me=null;career=-1;if(eng)eng.gn.gain.value=0;show(null)},
   exitStunt(){mode='menu';if(eng)eng.gn.gain.value=0;attract();show('menu')}};
@@ -920,7 +921,7 @@ $('name').addEventListener('change',()=>{try{localStorage.setItem('glgp-name',my
 </script>
 <script src="stunt-core.js?v=7"></script>
 <script src="stunt.js?v=7"></script>
-<script src="freerun.js?v=3"></script>
+<script src="freerun.js?v=4"></script>
 
 </body>
 </html>
