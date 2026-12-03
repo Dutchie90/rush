@@ -170,6 +170,12 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .gtxt{flex:1;display:flex;flex-direction:column}
 .gtxt b{font:italic 900 20px/1.1 "Titillium Web",sans-serif}
 .gtxt small{color:var(--dim);font-size:13px}
+.game+.game{margin-top:8px}
+.game.ski{background:linear-gradient(135deg,rgba(127,212,255,.18),rgba(47,111,192,.1));border-color:rgba(127,212,255,.4)}
+.game.ski em{color:#7fd4ff}
+.gicon.ski{background:linear-gradient(180deg,#7fd4ff,#2f6fc0);overflow:hidden}
+.gicon.ski::before{content:"";position:absolute;inset:14px 0 0;background:#f4f8fc;clip-path:polygon(0 100%,30% 35%,45% 55%,68% 10%,100% 100%)}
+.gicon.ski::after{width:3px;height:30px;margin:-12px 0 0 -1.5px;background:#ff6b2c;transform:rotate(-35deg);box-shadow:8px 4px 0 #ff6b2c}
 .game em{font-style:normal;font-weight:700;color:#ffd75a;white-space:nowrap}
 details.howto summary{cursor:pointer;font-weight:700;color:var(--ink);list-style:none}
 details.howto summary::-webkit-details-marker{display:none}
@@ -203,7 +209,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.20</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.21</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -224,6 +230,11 @@ details.howto li b{color:var(--ink)}
     <a class="game" href="https://dutchie90.github.io/bean-boulevard/" target="_blank" rel="noopener">
       <i class="gicon" aria-hidden="true"></i>
       <span class="gtxt"><b>Bean Boulevard</b><small>A 3D obstacle course game</small></span>
+      <em>Play ↗</em>
+    </a>
+    <a class="game ski" href="https://dutchie90.github.io/steezy-skiing/" target="_blank" rel="noopener">
+      <i class="gicon ski" aria-hidden="true"></i>
+      <span class="gtxt"><b>Steezy Skiing</b><small>Endless freestyle skiing: jumps, rails and tricks</small></span>
       <em>Play ↗</em>
     </a>
   </div>
