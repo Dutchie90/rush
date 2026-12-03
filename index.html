@@ -203,7 +203,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.19</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.20</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -745,7 +745,7 @@ function showResults(){if(mode!=='done')return;const o=order(),tb=$('rbody');tb.
   o.forEach((e,i)=>{const tr=document.createElement('tr');if(e===me)tr.className='me';const a=document.createElement('td');a.textContent='P'+(i+1);const b=document.createElement('td');b.textContent=e.name+(e.kind==='bot'||e.isBot?' (bot)':'');const c=document.createElement('td');c.textContent=e.ft?fmt(e.ft):'Running…';tr.append(a,b,c);tb.appendChild(tr)});
   const p=o.indexOf(me)+1;$('rtitle').textContent=p===1?'Victory. P1.':'Finished P'+p;
   const bl=me.laps.length?Math.min(...me.laps):0;
-  $('stats').textContent='Best lap '+fmt(bl)+' · Top speed '+Math.round((me.top||0)*2.23694)+' mph · Flips '+(me.flips||0);
+  $('stats').textContent='Best lap '+fmt(bl)+' · Top speed '+Math.round((me.top||0)*1.12)+' mph · Flips '+(me.flips||0);
   if(career>=0)$('rtitle').textContent=TRACKS[career].name+' · '+(p===1?'Victory!':'P'+p);
   const rc=$('rcoins');rc.hidden=!reward;
   if(reward){rc.textContent='';const ln=t=>{const d=document.createElement('div');d.textContent=t;rc.appendChild(d);return d};
@@ -934,7 +934,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
     camT+=dt;if(camT>0.25){camT=0;renderTower();if(mode==='done')showResults()}
     const o=order();$('pos').innerHTML='P'+(o.indexOf(me)+1)+'<small>/'+cars.length+'</small>';
     $('lap').textContent='Lap '+Math.min(LAPS,Math.max(1,me.lap+1))+'/'+LAPS;$('time').textContent=fmt(me.ft||rt);
-    $('spd').textContent=Math.round(me.v*2.23694);const gi=bar.gear,lo=GEARS[gi-1]*0.6;
+    $('spd').textContent=Math.round(me.v*1.12);const gi=bar.gear,lo=GEARS[gi-1]*0.6;
     const rp=Math.max(0,Math.min(1,(me.v/(1+0.05*U('eng'))-lo)/(GEARS[gi]-lo)));$('gear').textContent=gi;$('rpm').firstChild.style.width=Math.round((0.35+0.65*rp)*100)+'%';
     $('streak').textContent=bar.streak>1?'Streak ×'+bar.streak:'';
     if(eng){const rpm=5000+7500*rp;const f=rpm/60*2.1;eng.o1.frequency.setTargetAtTime(f,ac.currentTime,0.03);eng.o2.frequency.setTargetAtTime(f*0.5,ac.currentTime,0.03);eng.f.frequency.setTargetAtTime(600+rp*2400,ac.currentTime,0.05);eng.gn.gain.setTargetAtTime(muted?0:0.035+0.03*Math.min(1,me.v/60),ac.currentTime,0.05)}
@@ -987,7 +987,7 @@ $('name').addEventListener('change',()=>{try{localStorage.setItem('glgp-name',my
 </script>
 <script src="stunt-core.js?v=7"></script>
 <script src="stunt.js?v=7"></script>
-<script src="freerun.js?v=4"></script>
+<script src="freerun.js?v=5"></script>
 
 </body>
 </html>

@@ -231,7 +231,7 @@ function gameOver(){const t=run.t,pb=t>sv.best,prev=sv.best;if(pb)sv.best=+t.toF
   const coins=Math.floor(t/20);if(coins)RU.addCoins(coins);
   $('fotitle').textContent=pb&&prev>0?'New best!':'Wiped out';$('fobig').textContent=fmtS(t);
   const L=$('folines');L.textContent='';const ln=(a,v)=>{const d=document.createElement('div');d.append(a);const bb=document.createElement('b');bb.textContent=v;d.append(bb);L.appendChild(d)};
-  ln('Best ',fmtS(sv.best));ln('Distance ',Math.round(-b.z)+' m');ln('Top speed ',Math.round(run.top*2.23694)+' mph');ln('Drops ',String(run.drops));ln('Bunny hops ',String(run.hops));ln('Flips ',String(run.flips));ln('Close calls ',String(run.close));
+  ln('Best ',fmtS(sv.best));ln('Distance ',Math.round(-b.z)+' m');ln('Top speed ',Math.round(run.top*1.12)+' mph');ln('Drops ',String(run.drops));ln('Bunny hops ',String(run.hops));ln('Flips ',String(run.flips));ln('Close calls ',String(run.close));
   if(coins){const d=document.createElement('div');d.style.color='#ffd75a';d.textContent='+'+coins+' garage coins';L.appendChild(d)}
   $('fhud').hidden=true;$('fover').hidden=false}
 
@@ -311,7 +311,7 @@ function frame(dt,now){
     boomL.intensity=Math.max(0,boomL.intensity-dt*9);
     if(!run.over&&!b.air&&Math.random()<dt*18)puff(b.x-Math.cos(b.h)*1.5+(Math.random()-.5),gz(b.z)+0.3,b.z-Math.sin(b.h)*1.5,0xb8a48c,0.8);
     if(run.over&&debris.length&&Math.random()<dt*10)puff(b.x+(Math.random()-.5),gz(b.z)+0.6,b.z+(Math.random()-.5),0x333333,1.6,{vy:2,fade:0.5,op:0.5});
-    $('fsec').textContent=fmtS(run.t);$('finfo').textContent=Math.round(-b.z)+' m'+(sv.best?' · Best '+fmtS(sv.best):'');$('fspd').textContent=Math.round(b.v*2.23694);
+    $('fsec').textContent=fmtS(run.t);$('finfo').textContent=Math.round(-b.z)+' m'+(sv.best?' · Best '+fmtS(sv.best):'');$('fspd').textContent=Math.round(b.v*1.12);
     if(eng&&ac){const rp=Math.min(1,b.v/66),f=(4500+rp*8000)/60*2.1;eng.o1.frequency.setTargetAtTime(f,ac.currentTime,0.04);eng.o2.frequency.setTargetAtTime(f*0.5,ac.currentTime,0.04);eng.f.frequency.setTargetAtTime(600+rp*2400,ac.currentTime,0.05);
       eng.gn.gain.setTargetAtTime(RU.muted()||run.over?0:0.03+0.03*rp,ac.currentTime,0.06)}}
   else if(eng&&ac)eng.gn.gain.setTargetAtTime(0,ac.currentTime,0.05);
