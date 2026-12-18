@@ -210,7 +210,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.35</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.36</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -649,7 +649,7 @@ function freezeSkin(o,space){o.skeleton.update();const g=o.geometry,P=g.attribut
   const out=new T.BufferGeometry();out.setAttribute('position',new T.BufferAttribute(pos,3));if(nor)out.setAttribute('normal',new T.BufferAttribute(nor,3));if(g.attributes.uv)out.setAttribute('uv',g.attributes.uv);if(g.index)out.setIndex(g.index);
   for(const gr of g.groups)out.addGroup(gr.start,gr.count,gr.materialIndex);out.computeBoundingSphere();
   const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const c=m.clone();c.skinning=false;m.dispose();return c}),me=new T.Mesh(out,Array.isArray(o.material)?mats:mats[0]);me.castShadow=true;return me}
-const HELM_S=0.214,HELM_Y=0.0,HELM_Z=0.02;
+const HELM_S=0.22,HELM_Y=-0.03,HELM_Z=-0.018,HELM_RX=-0.26;
 /* MX goggles in helmet-model units (helmet ~1.2 wide, eyeport around y 0, front +z): mirrored rainbow lens, black frame, strap round the back */
 let gogM=null;
 function goggles(){
@@ -820,7 +820,7 @@ function makeCar(col,acc,tag,sk){const bk=sk&&BIKES[sk[0]]||null,rd=sk&&RIDERS[s
         const hg=new T.Group();hg.position.copy(p0).addScaledVector(up,0.085);hg.position.z+=0.012;hg.rotation.x=Math.atan2(up.z,up.y);hold.add(hg);
         if(src.helmet){/* CC0 motocross helmet (mint.gg "White Motocross Helmet"): white shell takes the rider colour, black trim stays; plus goggles + strap */
           const hm=src.helmet.clone();hm.traverse(x=>{if(!x.isMesh)return;const m=x.material.clone();m.color.setHex(hc0);m.metalness=robot?0.4:0.05;m.metalnessMap=null;m.roughness=1;m.needsUpdate=true;x.material=m;x.castShadow=true});
-          hm.scale.setScalar(HELM_S*hs);hm.position.set(0,HELM_Y,HELM_Z);hm.add(goggles());hg.add(hm)}
+          hm.scale.setScalar(HELM_S*hs);hm.position.set(0,HELM_Y,HELM_Z);hm.rotation.x=HELM_RX;hm.add(goggles());hg.add(hm)}
         else{const h2=kit();helmet(h2,Hm.clone(),Ac.clone(),Bk.clone(),Lens.clone());h2.done(hg)}
         hold.updateMatrixWorld(true);hb.attach(hg)}
       /* live arms: every frame the hands follow the grips on the steering fork, torso and head lean into the turn */
