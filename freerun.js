@@ -322,7 +322,7 @@ function frame(dt,now){
   const m=bike,wy=gz(b.z)+b.y,hx=Math.cos(b.h),hz=Math.sin(b.h);
   m.g.position.set(b.x,wy,b.z);m.g.lookAt(b.x+hx,wy+SL*hz,b.z+hz);
   if(!paused){if(!b.air)for(const w of m.wheels)w.spin.rotation.x+=b.v*dt/(w.r*BK);
-    const turn=(b.delta||0)*3;m.front[0].rotation.y=b.air?0:Math.max(-0.22,Math.min(0.22,-turn*0.35));
+    const turn=(b.delta||0)*3;m.front[0].rotation.y=b.air?0:Math.max(-0.18,Math.min(0.18,-turn*0.7));
     const lt=b.air?0:Math.max(-0.7,Math.min(0.7,turn*Math.min(1,Math.abs(b.v)/20)*1.6));m.lean.rotation.z+=(lt-m.lean.rotation.z)*Math.min(1,dt*6);
     b.vp+=wrapA(b.pt-b.vp)*Math.min(1,dt*14);m.body.rotation.x=b.vp;m.spin.rotation.y=0}
   m.flame.visible=!!m.hot;
@@ -332,7 +332,7 @@ function frame(dt,now){
   const hfp=m.g.userData.fp;m.g.visible=(!isFP||!!hfp)&&!b.dead;if(hfp)hfp.set(isFP);if(fp){fp.r.visible=isFP&&!hfp;if(isFP&&fp.r.parent!==camera)camera.add(fp.r)}
   if(!paused)shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,b.v/100)*0.04;
   if(isFP){const a=-(b.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=(0.78*ca+0.3*sa)*BK,fw=(0.3*ca-0.78*sa)*BK;
-    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);if(hfp){m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a+Math.atan(SL*fz),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
+    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);if(hfp){m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a+Math.atan(SL*fz)-(hfp?0.5:0),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
     camera.position.x+=(Math.random()-.5)*sk*0.5;camera.position.y+=(Math.random()-.5)*sk*0.5;camInit=false;
     fp.r.scale.setScalar(Math.min(1,camera.aspect/1.3));const want=-steer*(b.air?0.35:1)*(0.22+0.38/(1+Math.abs(b.v)/22));fp.cur+=(want-fp.cur)*Math.min(1,dt*14);fp.setSteer(fp.cur,-fp.cur*0.15);
     fp.bars.position.y=-0.36+(b.air?0:Math.sin(now*0.03)*0.005*Math.min(1,b.v/30))}
