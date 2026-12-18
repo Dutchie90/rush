@@ -210,7 +210,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.29</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.30</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -628,14 +628,26 @@ function applyJoints(man,joints,w){man.updateMatrixWorld(true);const bones=[],by
   bones.forEach((b,i)=>b.position.add(mv[i]));man.updateMatrixWorld(true);
   const sks=new Set();man.traverse(x=>{if(x.isSkinnedMesh)sks.add(x.skeleton)});
   for(const sk of sks)sk.bones.forEach((b,i)=>{sk.boneInverses[i]=new T.Matrix4().copy(b.matrixWorld).invert().multiply(old.get(b)).multiply(sk.boneInverses[i])})}
-function buildHuman(src,o){const man=T.SkeletonUtils.clone(src.body),bones={},drop=[];man.traverse(x=>{if(x.isBone)bones[x.name]=x});
+function buildHuman(src,o){const man=T.SkeletonUtils.clone(src.body),bones={},drop=[];man.traverse(x=>{if(x.isBone)bones[x.name]=x;
+    /* r128 Skeleton.clone shares the boneInverses array with the source: give every rider its own copy */
+    if(x.isSkinnedMesh)x.skeleton.boneInverses=x.skeleton.boneInverses.map(m=>m.clone())});
   man.traverse(x=>{if(!x.isMesh)return;const mn=(x.material&&x.material.name)||'';if(/Teeth|Tongue/.test(mn)||/Teeth|Tongue/.test(x.name)){drop.push(x);return}
     const md=src.morph&&src.morph[x.userData.mk];x.geometry=bakeGeo(x.geometry,md,corrW(md&&md.names,o.w),x.geometry===src.bodyGeo?src.idx:null);
     x.material=Array.isArray(x.material)?x.material.map(m=>tintMat(m,o)):tintMat(x.material,o);x.castShadow=true;x.frustumCulled=false});
   for(const x of drop)x.parent.remove(x);
   src.cloth.forEach((cm,ci)=>{const md=src.cmd[ci],m=new T.SkinnedMesh(bakeGeo(cm.geometry,md,corrW(md&&md.names,o.w)),tintMat(cm.material,o));
-    m.bind(new T.Skeleton(cm.skeleton.bones.map(b=>bones[b.name]),cm.skeleton.boneInverses),cm.bindMatrix);m.castShadow=true;m.frustumCulled=false;man.add(m)});
+    m.bind(new T.Skeleton(cm.skeleton.bones.map(b=>bones[b.name]),cm.skeleton.boneInverses.map(x=>x.clone())),cm.bindMatrix);m.castShadow=true;m.frustumCulled=false;man.add(m)});
   applyJoints(man,src.joints,corrW(src.names,o.w));return man}
+/* freeze a posed skinned mesh into a plain mesh in `space` coordinates (the pose never changes, so no GPU skinning) */
+function freezeSkin(o,space){o.skeleton.update();const g=o.geometry,P=g.attributes.position,N=g.attributes.normal,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,ws=deqS(SW),n=P.count,bm=o.skeleton.boneMatrices;
+  const W=new T.Matrix4().copy(space).multiply(o.matrixWorld).multiply(o.bindMatrixInverse),B=o.bindMatrix.elements,pos=new Float32Array(n*3),nor=N?new Float32Array(n*3):null,S=new Float32Array(16),F=new T.Matrix4(),v=new T.Vector3(),q=new T.Vector3();
+  for(let i=0;i<n;i++){S.fill(0);const ix=[SI.getX(i),SI.getY(i),SI.getZ(i),SI.getW(i)],wt=[SW.getX(i)*ws,SW.getY(i)*ws,SW.getZ(i)*ws,SW.getW(i)*ws];
+    for(let k=0;k<4;k++){const w=wt[k];if(!w)continue;const b=ix[k]*16;for(let e=0;e<16;e++)S[e]+=bm[b+e]*w}
+    F.fromArray(S).multiply(o.bindMatrix).premultiply(W);v.fromBufferAttribute(P,i).applyMatrix4(F);pos[i*3]=v.x;pos[i*3+1]=v.y;pos[i*3+2]=v.z;
+    if(N){q.fromBufferAttribute(N,i).transformDirection(F);nor[i*3]=q.x;nor[i*3+1]=q.y;nor[i*3+2]=q.z}}
+  const out=new T.BufferGeometry();out.setAttribute('position',new T.BufferAttribute(pos,3));if(nor)out.setAttribute('normal',new T.BufferAttribute(nor,3));if(g.attributes.uv)out.setAttribute('uv',g.attributes.uv);if(g.index)out.setIndex(g.index);
+  for(const gr of g.groups)out.addGroup(gr.start,gr.count,gr.materialIndex);out.computeBoundingSphere();
+  const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const c=m.clone();c.skinning=false;m.dispose();return c}),me=new T.Mesh(out,Array.isArray(o.material)?mats:mats[0]);me.castShadow=true;return me}
 const RSKIN=['#f1d0b7','#e2b392','#c98f6a','#ad744e','#8c5a39','#734528','#5a341d','#d9a882','#3e2414'],RHAIR=['#2a1d14','#4a2f1c','#140f0c','#7a5230','#1c1410','#a07a4a','#0e0b09','#5a3a22','#1a1a1a'],REYE=['#4a2f19','#3a5f8a','#4f6b3a','#2b1a10','#6a4a2a','#3a3f44'];
 const wpos=(o,v)=>v.setFromMatrixPosition(o.matrixWorld);
 const _iq1=new T.Quaternion(),_iq2=new T.Quaternion(),_iv1=new T.Vector3(),_iv2=new T.Vector3(),_iv3=new T.Vector3();
@@ -648,7 +660,7 @@ function ik2(a,b,c,tgt,pole){if(!a||!b||!c)return;const A=wpos(a,new T.Vector3()
   aimBone(a,b,E.sub(A));aimBone(b,c,tgt.clone().sub(wpos(b,new T.Vector3())))}
 /* riding pose in bike space: hips on the seat, back leaning over the bars, hands on the grips, feet on the pegs */
 function poseHuman(man){man.updateMatrixWorld(true);const b=n=>man.getObjectByName(n),pel=b('pelvis');if(!pel)return;
-  man.position.add(new T.Vector3(0,1.16,-0.2).sub(wpos(pel,new T.Vector3())));man.updateMatrixWorld(true);
+  man.position.add(new T.Vector3(0,1.18,-0.2).sub(wpos(pel,new T.Vector3())));man.updateMatrixWorld(true);
   const lean=deg=>{const r=deg*Math.PI/180;return new T.Vector3(0,Math.cos(r),Math.sin(r))};
   aimBone(b('spine_01'),b('spine_02'),lean(28));aimBone(b('spine_02'),b('spine_03'),lean(36));aimBone(b('spine_03'),b('neck_01'),lean(38));aimBone(b('neck_01'),b('head'),lean(12));
   for(const[s,sx]of[['l',1],['r',-1]]){
@@ -794,7 +806,10 @@ function makeCar(col,acc,tag,sk){const bk=sk&&BIKES[sk[0]]||null,rd=sk&&RIDERS[s
       poseHuman(man);
       const hb=man.getObjectByName('head'),nb=man.getObjectByName('neck_01');if(hb&&nb){const p0=wpos(hb,new T.Vector3()),up=p0.clone().sub(wpos(nb,new T.Vector3())).normalize();
         const hg=new T.Group();hg.position.copy(p0).addScaledVector(up,0.075);hg.position.z+=0.015;hg.rotation.x=Math.atan2(up.z,up.y);hold.add(hg);hold.updateMatrixWorld(true);
-        const h2=kit();helmet(h2,Hm.clone(),Ac.clone(),Bk.clone(),Lens.clone());h2.done(hg);hb.attach(hg)}
+        const h2=kit();helmet(h2,Hm.clone(),Ac.clone(),Bk.clone(),Lens.clone());h2.done(hg)}
+      /* bake the pose into static meshes, then drop the skeleton */
+      hold.updateMatrixWorld(true);const inv=new T.Matrix4().copy(hold.matrixWorld).invert(),sk=[];man.traverse(x=>{if(x.isSkinnedMesh)sk.push(x)});
+      for(const x of sk){hold.add(freezeSkin(x,inv));x.geometry.dispose()}hold.remove(man);
       inner.remove(riderG);disposeObj(riderG);inner.add(hold)});
 }
   if(tag){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(0,0,0,.65)';x.fillRect(0,8,256,48);x.fillStyle='#fff';x.font='700 34px Titillium Web,sans-serif';x.textAlign='center';x.fillText(tag.slice(0,14),128,44);
