@@ -210,7 +210,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.28</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.29</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -565,19 +565,80 @@ function kit(){const m=new Map(),raw=(geo,mat)=>{if(!m.has(mat))m.set(mat,[]);m.
 function numTex(n,bg){const c=document.createElement('canvas');c.width=128;c.height=96;const x=c.getContext('2d'),dark=new T.Color(bg).getHSL({}).l<0.5;
   x.fillStyle=cssC(bg);x.fillRect(0,0,128,96);x.fillStyle=dark?'#f4f4f4':'#111';x.font='italic 900 76px Titillium Web,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),64,52);
   const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;return t}
-/* ---------- real human rider: rigged glTF loaded once, cloned per rider and posed with two-bone IK ---------- */
-const HUMAN_URL='https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Michelle.glb';
+/* ---------- real human riders: CC0 MakeHuman man (kblood/CharacterCreator output/, all CC0-1.0), built as a male,
+   a different skin tone / build / face per racer, fitted shirt + jeans + boots, posed onto the bike with two-bone IK ---------- */
+const CC='https://cdn.jsdelivr.net/gh/kblood/CharacterCreator@master/output/',CC_PARTS=['clothing_shirt.glb','clothing_jeans.glb','clothing_boots.glb'];
 let humanSrc=null,humanFail=false;const humanWait=[];
 function withHuman(cb){if(humanSrc){try{cb(humanSrc)}catch(e){console.warn(e)}return}if(humanFail||!T.GLTFLoader||!T.SkeletonUtils)return;humanWait.push(cb);if(humanWait.length>1)return;
-  try{new T.GLTFLoader().load(HUMAN_URL,gl=>{humanSrc=gl.scene;const w=humanWait.splice(0);for(const f of w)try{f(humanSrc)}catch(e){console.warn(e)}},undefined,()=>{humanFail=true;humanWait.length=0})}catch(e){humanFail=true;humanWait.length=0}}
-const humTex={};
-function humanTex(src,pc){if(humTex[pc])return humTex[pc];const img=src.image;if(!img||!img.width)return src;const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
-  const id=g.getImageData(0,0,c.width,c.height),d=id.data,tc=new T.Color(pc);
-  for(let i=0;i<d.length;i+=4){const r=d[i],gg=d[i+1],b=d[i+2];if(r>140&&gg>110&&r-b>80&&gg-b>55&&Math.abs(r-gg)<90){const l=(r+gg+b)/765*1.5+0.08;d[i]=Math.min(255,tc.r*255*l);d[i+1]=Math.min(255,tc.g*255*l);d[i+2]=Math.min(255,tc.b*255*l)}}
-  g.putImageData(id,0,0);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.flipY=src.flipY;t.wrapS=src.wrapS;t.wrapT=src.wrapT;return humTex[pc]=t}
-const bn=(r,n)=>r.getObjectByName('mixamorig'+n)||r.getObjectByName('mixamorig:'+n);
+  const fail=e=>{console.warn('rider model',e);humanFail=true;humanWait.length=0};
+  try{const ld=u=>fetch(CC+u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.arrayBuffer()}).then(ab=>parseGlb(ab));
+    Promise.all([ld('base_body.glb'),fetch(CC+'base_body.joints.json').then(r=>r.json()),...CC_PARTS.map(ld)]).then(([body,joints,...cl])=>{
+      humanSrc=prepHuman(body.scene,joints,cl.map(c=>c.scene));const w=humanWait.splice(0);for(const f of w)try{f(humanSrc)}catch(e){console.warn(e)}}).catch(fail)}catch(e){fail(e)}}
+/* GLB -> three scene, with the morph targets taken out first (r128 chokes on empty ones) and kept for CPU baking:
+   every mesh gets userData.mk = 'node:primitive', the key into the returned scene's userData.morph table */
+function glbSplit(ab){const dv=new DataView(ab),jl=dv.getUint32(12,true),json=JSON.parse(T.LoaderUtils.decodeText(new Uint8Array(ab,20,jl))),bo=20+jl,bin=new Uint8Array(ab,bo+8,dv.getUint32(bo,true));
+  const morph={},cache={},nodeOf={};json.nodes.forEach(n=>{if(n.mesh!==undefined)nodeOf[n.mesh]=n.name});
+  const read=ai=>{if(ai===undefined)return null;if(cache[ai])return cache[ai];const a=json.accessors[ai],n=a.count,out=new Float32Array(n*3);
+    const C={5120:[Int8Array,1,127],5121:[Uint8Array,1,255],5122:[Int16Array,2,32767],5123:[Uint16Array,2,65535],5125:[Uint32Array,4,1],5126:[Float32Array,4,1]}[a.componentType],sc=a.normalized?1/C[2]:1;
+    const get=(bvI,off,cnt,stride,comp,ctype)=>{const bv=json.bufferViews[bvI],base=(bv.byteOffset||0)+(off||0),D=new DataView(bin.buffer,bin.byteOffset+base),st=bv.byteStride||stride;return(i,c)=>{const o=i*st+c*ctype[1];
+      switch(ctype[0]){case Int8Array:return D.getInt8(o);case Uint8Array:return D.getUint8(o);case Int16Array:return D.getInt16(o,true);case Uint16Array:return D.getUint16(o,true);case Uint32Array:return D.getUint32(o,true);default:return D.getFloat32(o,true)}}};
+    if(a.bufferView!==undefined){const g=get(a.bufferView,a.byteOffset,n,C[1]*3,3,C);for(let i=0;i<n;i++)for(let c=0;c<3;c++)out[i*3+c]=g(i,c)*sc}
+    if(a.sparse){const sp=a.sparse,IC={5121:[Uint8Array,1],5123:[Uint16Array,2],5125:[Uint32Array,4]}[sp.indices.componentType],gi=get(sp.indices.bufferView,sp.indices.byteOffset,sp.count,IC[1],1,IC),gv=get(sp.values.bufferView,sp.values.byteOffset,sp.count,C[1]*3,3,C);
+      for(let k=0;k<sp.count;k++){const i=gi(k,0);for(let c=0;c<3;c++)out[i*3+c]=gv(k,c)*sc}}
+    return cache[ai]=out};
+  json.meshes.forEach((m,mi)=>{const names=(m.extras&&m.extras.targetNames)||[];m.primitives.forEach((p,pi)=>{if(p.targets){morph[nodeOf[mi]+':'+pi]={names,t:p.targets.map(t=>({p:t.POSITION,n:t.NORMAL})),read};delete p.targets}});delete m.weights;if(m.extras)delete m.extras.targetNames});
+  let js=JSON.stringify(json);while(js.length%4)js+=' ';const jb=new Uint8Array(js.length);for(let i=0;i<js.length;i++)jb[i]=js.charCodeAt(i)&255;
+  const tot=12+8+jb.length+8+bin.length,out=new Uint8Array(tot),od=new DataView(out.buffer);od.setUint32(0,0x46546C67,true);od.setUint32(4,2,true);od.setUint32(8,tot,true);
+  od.setUint32(12,jb.length,true);od.setUint32(16,0x4E4F534A,true);out.set(jb,20);const b0=20+jb.length;od.setUint32(b0,bin.length,true);od.setUint32(b0+4,0x004E4942,true);out.set(bin,b0+8);return{ab:out.buffer,morph}}
+function parseGlb(ab){const sp=glbSplit(ab);return new Promise((ok,no)=>new T.GLTFLoader().parse(sp.ab,'',g=>{g.scene.userData.morph=sp.morph;
+  g.scene.traverse(o=>{if(!o.isMesh)return;o.userData.mk=sp.morph[o.name+':0']||!o.parent?o.name+':0':o.parent.name+':'+o.parent.children.filter(c=>c.isMesh).indexOf(o)});ok(g)},no))}
+const deqS=a=>!a.normalized?1:a.array instanceof Int16Array?1/32767:a.array instanceof Int8Array?1/127:a.array instanceof Uint16Array?1/65535:a.array instanceof Uint8Array?1/255:1;
+/* morph weights -> plus the corrective products the asset expects (corr_A__B = A*B) */
+function corrW(names,w){const o=Object.assign({},w);for(const n of names||[]){const m=/^corr_(.+)__(.+)$/.exec(n);if(m)o[n]=(w[m[1]]||0)*(w[m[2]]||0)}return o}
+/* bake morph targets into plain float positions/normals (no morph attributes left on the GPU) */
+function bakeGeo(g,md,w,index){const P=g.attributes.position,N=g.attributes.normal,n=P.count,pos=new Float32Array(n*3),nor=N?new Float32Array(n*3):null,ps=deqS(P),ns=N?deqS(N):1;
+  for(let i=0;i<n;i++){pos[i*3]=P.getX(i)*ps;pos[i*3+1]=P.getY(i)*ps;pos[i*3+2]=P.getZ(i)*ps;if(N){nor[i*3]=N.getX(i)*ns;nor[i*3+1]=N.getY(i)*ns;nor[i*3+2]=N.getZ(i)*ns}}
+  if(md)for(const name in w){const k=md.names.indexOf(name),wt=w[name];if(k<0||!wt)continue;
+    for(const[A,out]of[[md.read(md.t[k].p),pos],[md.read(md.t[k].n),nor]]){if(!A||!out)continue;for(let i=0;i<n*3;i++)out[i]+=A[i]*wt}}
+  if(nor)for(let i=0;i<n*3;i+=3){const l=Math.hypot(nor[i],nor[i+1],nor[i+2])||1;nor[i]/=l;nor[i+1]/=l;nor[i+2]/=l}
+  const o=new T.BufferGeometry();o.setAttribute('position',new T.BufferAttribute(pos,3));if(nor)o.setAttribute('normal',new T.BufferAttribute(nor,3));
+  for(const k of['uv','skinIndex','skinWeight'])if(g.attributes[k])o.setAttribute(k,g.attributes[k]);const ix=index||g.index;if(ix)o.setIndex(ix);for(const gr of g.groups)o.addGroup(gr.start,gr.count,gr.materialIndex);o.computeBoundingSphere();return o}
+/* drop body triangles that sit under the clothes so skin never pokes through when the knees and elbows bend */
+function coverIdx(bp,index,clothPos){const C=0.03,h=new Map(),key=(x,y,z)=>((x+512)*1024+(y+512))*1024+(z+512);
+  for(const cp of clothPos)for(let i=0;i<cp.length;i+=3){const k=key(Math.floor(cp[i]/C),Math.floor(cp[i+1]/C),Math.floor(cp[i+2]/C));let a=h.get(k);if(!a)h.set(k,a=[]);a.push(cp[i],cp[i+1],cp[i+2])}
+  const n=bp.length/3,cov=new Uint8Array(n),r2=C*C;
+  for(let i=0;i<n;i++){const x=bp[i*3],y=bp[i*3+1],z=bp[i*3+2],cx=Math.floor(x/C),cy=Math.floor(y/C),cz=Math.floor(z/C);let hit=0;
+    for(let dx=-1;dx<=1&&!hit;dx++)for(let dy=-1;dy<=1&&!hit;dy++)for(let dz=-1;dz<=1&&!hit;dz++){const a=h.get(key(cx+dx,cy+dy,cz+dz));if(a)for(let j=0;j<a.length;j+=3){const ex=a[j]-x,ey=a[j+1]-y,ez=a[j+2]-z;if(ex*ex+ey*ey+ez*ez<r2){hit=1;break}}}cov[i]=hit}
+  const src=index.array,out=[];for(let t=0;t<src.length;t+=3)if(!(cov[src[t]]&&cov[src[t+1]]&&cov[src[t+2]]))out.push(src[t],src[t+1],src[t+2]);
+  return new T.BufferAttribute(n>65535?new Uint32Array(out):new Uint16Array(out),1)}
+function prepHuman(body,joints,cloth){let bm=null;body.traverse(o=>{if(o.isSkinnedMesh&&o.material&&o.material.name==='Skin')bm=o});
+  const cms=[];for(const c of cloth)c.traverse(o=>{if(o.isSkinnedMesh)cms.push(o)});
+  const mdOf=o=>{let r=o;while(r.parent)r=r.parent;return r.userData.morph&&r.userData.morph[o.userData.mk]},bmd=mdOf(bm),cmd=cms.map(mdOf);
+  const bp=bakeGeo(bm.geometry,bmd,corrW(bmd&&bmd.names,{gender_male:1})),cp=cms.map((c,i)=>bakeGeo(c.geometry,cmd[i],corrW(cmd[i]&&cmd[i].names,{gender_male:1})));
+  const idx=bm.geometry.index?coverIdx(bp.attributes.position.array,bm.geometry.index,cp.map(g=>g.attributes.position.array)):null;bp.dispose();cp.forEach(g=>g.dispose());
+  return{body,bodyGeo:bm.geometry,idx,joints,cloth:cms,cmd,morph:body.userData.morph,names:bmd?bmd.names:[]}}
+function tintMat(m0,o){const m=m0.clone();const t=m.userData&&m.userData.tint,g=t&&t.gain||1,set=hex=>m.color.set(hex).convertSRGBToLinear().multiplyScalar(g),n=m.name||'';
+  if(n==='Skin'){set(o.skin);m.roughness=0.55}else if(n==='Eyebrow'||n==='Eyelash'||n.startsWith('Hair'))set(o.hair);else if(n==='Iris')set(o.eye);
+  else if(/shirt/i.test(n))set(o.shirt);else if(/jeans/i.test(n))set(o.pants);else if(/boot/i.test(n))set(o.boots);
+  if(o.robot&&n==='Skin')m.metalness=0.4;if(o.glow){m.emissive=new T.Color(o.glow);m.emissiveIntensity=0.1}m.needsUpdate=true;return m}
+/* the rig doesn't follow body morphs by itself: move each joint by the sidecar offsets and rebase the bind matrices */
+function applyJoints(man,joints,w){man.updateMatrixWorld(true);const bones=[],by={};man.traverse(x=>{if(x.isBone){bones.push(x);by[x.name]=x}});const d=new Map(bones.map(b=>[b,new T.Vector3()])),v=new T.Vector3();
+  for(const k in w){const off=joints.morphs&&joints.morphs[k];if(!off||!w[k])continue;for(const nm in off)if(by[nm])d.get(by[nm]).add(v.fromArray(off[nm]).multiplyScalar(w[k]))}
+  const old=new Map(bones.map(b=>[b,b.matrixWorld.clone()])),mv=bones.map(b=>{const x=d.get(b).clone();if(d.has(b.parent))x.sub(d.get(b.parent));return x.applyMatrix4(new T.Matrix4().extractRotation(b.parent.matrixWorld).invert())});
+  bones.forEach((b,i)=>b.position.add(mv[i]));man.updateMatrixWorld(true);
+  const sks=new Set();man.traverse(x=>{if(x.isSkinnedMesh)sks.add(x.skeleton)});
+  for(const sk of sks)sk.bones.forEach((b,i)=>{sk.boneInverses[i]=new T.Matrix4().copy(b.matrixWorld).invert().multiply(old.get(b)).multiply(sk.boneInverses[i])})}
+function buildHuman(src,o){const man=T.SkeletonUtils.clone(src.body),bones={},drop=[];man.traverse(x=>{if(x.isBone)bones[x.name]=x});
+  man.traverse(x=>{if(!x.isMesh)return;const mn=(x.material&&x.material.name)||'';if(/Teeth|Tongue/.test(mn)||/Teeth|Tongue/.test(x.name)){drop.push(x);return}
+    const md=src.morph&&src.morph[x.userData.mk];x.geometry=bakeGeo(x.geometry,md,corrW(md&&md.names,o.w),x.geometry===src.bodyGeo?src.idx:null);
+    x.material=Array.isArray(x.material)?x.material.map(m=>tintMat(m,o)):tintMat(x.material,o);x.castShadow=true;x.frustumCulled=false});
+  for(const x of drop)x.parent.remove(x);
+  src.cloth.forEach((cm,ci)=>{const md=src.cmd[ci],m=new T.SkinnedMesh(bakeGeo(cm.geometry,md,corrW(md&&md.names,o.w)),tintMat(cm.material,o));
+    m.bind(new T.Skeleton(cm.skeleton.bones.map(b=>bones[b.name]),cm.skeleton.boneInverses),cm.bindMatrix);m.castShadow=true;m.frustumCulled=false;man.add(m)});
+  applyJoints(man,src.joints,corrW(src.names,o.w));return man}
+const RSKIN=['#f1d0b7','#e2b392','#c98f6a','#ad744e','#8c5a39','#734528','#5a341d','#d9a882','#3e2414'],RHAIR=['#2a1d14','#4a2f1c','#140f0c','#7a5230','#1c1410','#a07a4a','#0e0b09','#5a3a22','#1a1a1a'],REYE=['#4a2f19','#3a5f8a','#4f6b3a','#2b1a10','#6a4a2a','#3a3f44'];
+const wpos=(o,v)=>v.setFromMatrixPosition(o.matrixWorld);
 const _iq1=new T.Quaternion(),_iq2=new T.Quaternion(),_iv1=new T.Vector3(),_iv2=new T.Vector3(),_iv3=new T.Vector3();
-function wpos(o,v){return v.setFromMatrixPosition(o.matrixWorld)}
 /* rotate bone b (keeping its twist) so the direction to its child bone points along dir */
 function aimBone(b,child,dir){if(!b||!child)return;wpos(b,_iv1);wpos(child,_iv2).sub(_iv1).normalize();_iq1.setFromUnitVectors(_iv2,_iv3.copy(dir).normalize());b.getWorldQuaternion(_iq2);_iq2.premultiply(_iq1);
   b.parent.getWorldQuaternion(_iq1).invert();b.quaternion.copy(_iq1.multiply(_iq2));b.updateMatrixWorld(true)}
@@ -586,16 +647,17 @@ function ik2(a,b,c,tgt,pole){if(!a||!b||!c)return;const A=wpos(a,new T.Vector3()
   const pp=pole.clone().addScaledVector(dir,-pole.dot(dir)).normalize(),E=A.clone().addScaledVector(dir,x).addScaledVector(pp,h);
   aimBone(a,b,E.sub(A));aimBone(b,c,tgt.clone().sub(wpos(b,new T.Vector3())))}
 /* riding pose in bike space: hips on the seat, back leaning over the bars, hands on the grips, feet on the pegs */
-function poseHuman(man){man.updateMatrixWorld(true);const b=n=>bn(man,n),hips=b('Hips');if(!hips)return;
-  man.position.add(new T.Vector3(0,1.17,-0.2).sub(wpos(hips,new T.Vector3())));man.updateMatrixWorld(true);
+function poseHuman(man){man.updateMatrixWorld(true);const b=n=>man.getObjectByName(n),pel=b('pelvis');if(!pel)return;
+  man.position.add(new T.Vector3(0,1.16,-0.2).sub(wpos(pel,new T.Vector3())));man.updateMatrixWorld(true);
   const lean=deg=>{const r=deg*Math.PI/180;return new T.Vector3(0,Math.cos(r),Math.sin(r))};
-  aimBone(b('Spine'),b('Spine1'),lean(34));aimBone(b('Spine1'),b('Spine2'),lean(40));aimBone(b('Spine2'),b('Neck'),lean(36));aimBone(b('Neck'),b('Head'),lean(14));aimBone(b('Head'),b('HeadTop_End'),lean(-4));
-  for(const[s,sx]of[['Left',1],['Right',-1]]){
-    ik2(b(s+'UpLeg'),b(s+'Leg'),b(s+'Foot'),new T.Vector3(sx*0.17,0.6,-0.03),new T.Vector3(sx*0.35,0.15,1));
-    aimBone(b(s+'Foot'),b(s+'ToeBase'),new T.Vector3(sx*0.05,-0.3,1));
-    ik2(b(s+'Arm'),b(s+'ForeArm'),b(s+'Hand'),new T.Vector3(sx*0.31,1.27,0.33),new T.Vector3(sx,0.15,-0.35));
-    aimBone(b(s+'Hand'),b(s+'HandMiddle1'),new T.Vector3(sx*0.1,-0.25,1));
-    for(const f of['Index','Middle','Ring','Pinky'])for(let j=1;j<=3;j++)aimBone(b(s+'Hand'+f+j),b(s+'Hand'+f+(j+1)),new T.Vector3(0,-1,[0.6,-0.1,-0.8][j-1]))}}
+  aimBone(b('spine_01'),b('spine_02'),lean(28));aimBone(b('spine_02'),b('spine_03'),lean(36));aimBone(b('spine_03'),b('neck_01'),lean(38));aimBone(b('neck_01'),b('head'),lean(12));
+  for(const[s,sx]of[['l',1],['r',-1]]){
+    ik2(b('thigh_'+s),b('calf_'+s),b('foot_'+s),new T.Vector3(sx*0.17,0.58,-0.03),new T.Vector3(sx*0.35,0.15,1));
+    aimBone(b('foot_'+s),b('ball_'+s),new T.Vector3(sx*0.05,-0.25,1));
+    ik2(b('upperarm_'+s),b('lowerarm_'+s),b('hand_'+s),new T.Vector3(sx*0.31,1.27,0.33),new T.Vector3(sx,0.15,-0.35));
+    aimBone(b('hand_'+s),b('middle_01_'+s),new T.Vector3(sx*0.1,-0.25,1));
+    for(const f of['index','middle','ring','pinky'])for(let j=1;j<=2;j++)aimBone(b(f+'_0'+j+'_'+s),b(f+'_0'+(j+1)+'_'+s),new T.Vector3(0,-1,[0.5,-0.4][j-1]));
+    aimBone(b('thumb_01_'+s),b('thumb_02_'+s),new T.Vector3(-sx*0.6,0.2,1))}}
 const BIKES=[{name:'Stock',cost:0},
  {name:'Midnight',cost:40,body:0x15151c,acc:0x8a4dff,met:0.6,rough:0.3},
  {name:'Arctic',cost:40,body:0xeef6ff,acc:0x2fa8ff},
@@ -725,12 +787,13 @@ function makeCar(col,acc,tag,sk){const bk=sk&&BIKES[sk[0]]||null,rd=sk&&RIDERS[s
     };
     helmet(h,Hm,Ac,Bk,Lens);h.done(head);
     /* swap in the real rigged human once it has loaded, posed onto this bike */
-    withHuman(src=>{const hold=new T.Group(),man=T.SkeletonUtils.clone(src);hold.add(man);
-      man.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;const m=o.material.clone();m.metalness=robot?0.4:0;m.metalnessMap=null;m.roughnessMap=null;m.roughness=robot?0.35:0.62;
-        if(m.map)m.map=humanTex(m.map,pc);if(robot)m.color.setHex(0xc8ced6);if(ghost){m.emissive=new T.Color(0x9fe8ff);m.emissiveIntensity=0.1}m.needsUpdate=true;o.material=m});
+    withHuman(src=>{const li=Math.max(0,LIVERY.findIndex(l=>l[0]===col)),fr=rng(li*977+13),face={};
+      for(const st of['nose_width','nose_length','nose_height','jaw_width','chin','cheekbones','eye_spacing','lips','mouth_width','ear_size']){const v=(fr()*2-1)*0.7;face['face_'+st+(v<0?'_decr':'_incr')]=Math.abs(v)}
+      const wv=fr()*0.7-0.3,w=Object.assign({gender_male:1,muscle_max:0.15+fr()*0.5,proportions_ideal:0.5,[wv<0?'weight_min':'weight_max']:Math.abs(wv)},face);
+      const hold=new T.Group(),man=buildHuman(src,{w,skin:robot?'#9aa2ac':ghost?'#f3ece6':RSKIN[li%RSKIN.length],hair:RHAIR[li%RHAIR.length],eye:REYE[li%REYE.length],shirt:cssC(jc),pants:cssC(pc),boots:'#d8d8d8',robot,glow:ghost?0x9fe8ff:0});hold.add(man);
       poseHuman(man);
-      const hb=bn(man,'Head'),ht=bn(man,'HeadTop_End');if(hb&&ht){const p0=wpos(hb,new T.Vector3()),up=wpos(ht,new T.Vector3()).sub(p0),hl=up.length();up.normalize();
-        const hg=new T.Group();hg.position.copy(p0).addScaledVector(up,hl*0.48);hg.position.z+=0.012;hg.rotation.x=Math.atan2(up.z,up.y);hg.scale.setScalar(hl/0.215);hold.add(hg);hold.updateMatrixWorld(true);
+      const hb=man.getObjectByName('head'),nb=man.getObjectByName('neck_01');if(hb&&nb){const p0=wpos(hb,new T.Vector3()),up=p0.clone().sub(wpos(nb,new T.Vector3())).normalize();
+        const hg=new T.Group();hg.position.copy(p0).addScaledVector(up,0.075);hg.position.z+=0.015;hg.rotation.x=Math.atan2(up.z,up.y);hold.add(hg);hold.updateMatrixWorld(true);
         const h2=kit();helmet(h2,Hm.clone(),Ac.clone(),Bk.clone(),Lens.clone());h2.done(hg);hb.attach(hg)}
       inner.remove(riderG);disposeObj(riderG);inner.add(hold)});
 }
