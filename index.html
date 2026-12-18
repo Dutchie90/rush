@@ -210,7 +210,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.31</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.32</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -815,6 +815,10 @@ function makeCar(col,acc,tag,sk){const bk=sk&&BIKES[sk[0]]||null,rd=sk&&RIDERS[s
       /* live arms: every frame the hands follow the grips on the steering fork, torso and head lean into the turn */
       const B=n=>man.getObjectByName(n),arm=[['l',1,grips[0]],['r',-1,grips[1]]].map(([s,sx,g])=>({a:B('upperarm_'+s),b:B('lowerarm_'+s),c:B('hand_'+s),f:B('middle_01_'+s),sx,g})),sp3=B('spine_03'),nk=B('neck_01'),hd=B('head');
       let body=null;man.traverse(x=>{if(x.isSkinnedMesh&&x.material&&x.material.name==='Skin')body=x});
+      /* first person: shrink the head (and the helmet on it) away and put the camera at the rider's eyes */
+      const eq=new T.Quaternion(),eo=new T.Vector3();
+      if(hd)g.userData.fp={set(on){const k=on?0.001:1;if(hd.scale.x!==k){hd.scale.setScalar(k);hd.updateMatrixWorld(true)}},
+        eye(v){hold.getWorldQuaternion(eq);v.setFromMatrixPosition(hd.matrixWorld).add(eo.set(0,0.1,0.12).multiplyScalar(g.scale.x).applyQuaternion(eq));return v}};
       const hq=new T.Quaternion(),tq=new T.Quaternion(),tw=new T.Quaternion(),tv=new T.Vector3(),pv=new T.Vector3(),dv=new T.Vector3(),uv=new T.Vector3();let lastF=-1;
       const anim=[sp3,nk,hd,...arm.flatMap(r=>[r.a,r.b,r.c])].filter(Boolean),rest=anim.map(b=>b.quaternion.clone());
       if(body)body.onBeforeRender=()=>{const f=renderer.info.render.frame;if(f===lastF)return;lastF=f;
@@ -1251,8 +1255,8 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   for(let k=smokes.length-1;k>=0;k--){const s=smokes[k];s.life-=dt*0.7;s.scale.setScalar(1+(1-s.life)*5);s.position.y+=dt*0.8;s.material.opacity=Math.max(0,s.life*0.55);if(s.life<=0){scene.remove(s);s.material.dispose();smokes.splice(k,1)}}
   /* camera */
   if(me&&mode!=='menu'){let px,pz,fx,fz;if(me.free){me.ch+=wrapA(me.h-me.ch)*Math.min(1,dt*6);px=me.x;pz=me.z;fx=Math.cos(me.ch);fz=Math.sin(me.ch)}else{sample(me.d);px=_p.x+_s.x*me.lane;pz=_p.z+_s.z*me.lane;fx=_t.x;fz=_t.z}
-    const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;me.m.g.visible=!fp;fpRig.r.visible=fp;if(fp&&fpRig.r.parent!==camera)camera.add(fpRig.r);
-    if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);camera.rotation.set(a,Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
+    const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;const hfp=me.m.g.userData.fp;me.m.g.visible=!fp||!!hfp;fpRig.r.visible=fp&&!hfp;if(hfp)hfp.set(fp);if(fp&&fpRig.r.parent!==camera)camera.add(fpRig.r);
+    if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);if(hfp){me.m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a,Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
       fpRig.r.scale.setScalar(Math.min(1,camera.aspect/1.3));{const st=me.stun>0?0:steerNow*(me.air?0.35:1)*(me.driftT?-0.6:1),want=-st*(0.22+0.38/(1+Math.abs(me.v)/22));fpRig.cur+=(want-fpRig.cur)*Math.min(1,dt*14);fpRig.setSteer(fpRig.cur,-fpRig.cur*0.15)}fpRig.bars.position.y=-0.36+(me.air?0:Math.sin(now*0.03)*0.004*Math.min(1,me.v/30))}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
     shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,me.v/100)*0.03;camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
     if(!fp)camera.lookAt(px+fx*(far?6:3),my+(far?0.4:1.3),pz+fz*(far?6:3));camera.fov+=((60+Math.min(1,me.v/60)*16+(me.boost>0?6:0))-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();

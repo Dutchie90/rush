@@ -329,10 +329,10 @@ function frame(dt,now){
   /* camera: 0 chase (like the races), 1 first person, 2 far. After a crash it follows the rider. */
   if(!paused)b.ch+=wrapA(b.h-b.ch)*(1-Math.exp(-dt*6));
   const fx=Math.cos(b.ch),fz=Math.sin(b.ch),isFP=view===1&&!!fp&&!run.over;
-  m.g.visible=!isFP&&!b.dead;if(fp){fp.r.visible=isFP;if(isFP&&fp.r.parent!==camera)camera.add(fp.r)}
+  const hfp=m.g.userData.fp;m.g.visible=(!isFP||!!hfp)&&!b.dead;if(hfp)hfp.set(isFP);if(fp){fp.r.visible=isFP&&!hfp;if(isFP&&fp.r.parent!==camera)camera.add(fp.r)}
   if(!paused)shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,b.v/100)*0.04;
   if(isFP){const a=-(b.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=(0.78*ca+0.3*sa)*BK,fw=(0.3*ca-0.78*sa)*BK;
-    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);camera.rotation.set(a+Math.atan(SL*fz),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
+    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);if(hfp){m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a+Math.atan(SL*fz),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
     camera.position.x+=(Math.random()-.5)*sk*0.5;camera.position.y+=(Math.random()-.5)*sk*0.5;camInit=false;
     fp.r.scale.setScalar(Math.min(1,camera.aspect/1.3));const want=-steer*(b.air?0.35:1)*(0.22+0.38/(1+Math.abs(b.v)/22));fp.cur+=(want-fp.cur)*Math.min(1,dt*14);fp.setSteer(fp.cur,-fp.cur*0.15);
     fp.bars.position.y=-0.36+(b.air?0:Math.sin(now*0.03)*0.005*Math.min(1,b.v/30))}
