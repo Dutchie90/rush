@@ -127,9 +127,8 @@ const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,un
     vec3 cc=mix(vec3(1.),hor*.85,.25)*mix(.78,1.08,sh);cc+=sunC*pow(s,6.)*.4;c=mix(c,cc,cl*smoothstep(.01,.18,d.y)*.85);}
    if(d.y<0.)c=mix(hor,hor*.6,min(-d.y*4.,1.));gl_FragColor=vec4(c,1.);}`});
 const sky=new T.Mesh(new T.SphereGeometry(3000,32,16),skyMat);scene.add(sky);
-const skyScene=new T.Scene();skyScene.add(new T.Mesh(new T.SphereGeometry(40,32,16),skyMat));
-const pmrem=new T.PMREMGenerator(renderer);let envRT=null;
-const hemi=new T.HemisphereLight(0xdfeeff,0x5a5040,0.9);scene.add(hemi);
+/* no environment map: PMREM renders the whole scene black on some GPUs (same bug fixed in career in fb1a157) */
+const hemi=new T.HemisphereLight(0xdfeeff,0x5a5040,1.1);scene.add(hemi,new T.AmbientLight(0xffffff,0.35));
 const sun=new T.DirectionalLight(0xffffff,2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-30,right:30,top:22,bottom:-22,near:1,far:200});sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.04;scene.add(sun,sun.target);
 const world=new T.Group();scene.add(world);
@@ -137,7 +136,7 @@ const smokeT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;
 
 /* ---------- build a stage ---------- */
 let S=null,W=null,fillLines=[],curTheme=null,bikeM=null,flags=[],finishX=0;
-const stdM=o=>new T.MeshStandardMaterial(o);
+const stdM=o=>new T.MeshStandardMaterial(o.metalness>0.35?Object.assign({},o,{metalness:0.35}):o);
 function disposeWorld(){world.traverse(o=>{if(o.isInstancedMesh&&o.dispose)o.dispose();if(o.geometry)o.geometry.dispose();const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)m.dispose()});while(world.children.length)world.remove(world.children[0])}
 function fillOf(line){const out=[];for(const p of line)if(p.lp<0)out.push(p);return out}
 function profY(x){let best=null;for(const L of fillLines)for(let i=0;i+1<L.length;i++){const a=L[i],b=L[i+1];if(b.x-a.x<0.05)continue;if(x>=a.x&&x<=b.x){const y=a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x);if(best===null||y>best)best=y}}return best}
@@ -173,8 +172,7 @@ function scatter(parts,xs,mats,tint){/* one InstancedMesh per part */
     im.castShadow=true;im.receiveShadow=true;world.add(im)})}
 function applyTheme(k){if(curTheme===k)return;curTheme=k;const th=TH[k];
   skyU.top.value.setHex(th.top);skyU.hor.value.setHex(th.hor);skyU.sunC.value.setHex(th.sun);skyU.sun.value.set(...th.sd).normalize();
-  scene.fog.color.setHex(th.fog);sun.color.setHex(th.sun);sun.intensity=th.si;hemi.color.setHex(th.hor);hemi.groundColor.set(th.field);hemi.intensity=k==='dusk'?0.65:0.85;
-  if(envRT)envRT.dispose();envRT=pmrem.fromScene(skyScene,0.04);scene.environment=envRT.texture}
+  scene.fog.color.setHex(th.fog);sun.color.setHex(th.sun);sun.intensity=th.si;hemi.color.setHex(th.hor);hemi.groundColor.set(th.field);hemi.intensity=k==='dusk'?0.85:1.1}
 function build(n){disposeWorld();S=C.genStage(n);W=C.buildWorld(S);fillLines=S.lines.map(fillOf);const th=TH[S.theme],tx=themeTex(S.theme),R=C.rng(500+n);applyTheme(S.theme);
   const dirtM=stdM({map:tx.dirt,bumpMap:tx.dirtB,bumpScale:0.04,roughness:0.95}),soilM=stdM({map:tx.soil,roughness:1}),fieldM=stdM({map:tx.field,roughness:0.95});
   tx.dirt.repeat.set(1,1);tx.soil.repeat.set(1/10,1/10);tx.field.repeat.set(1/14,1/14);
