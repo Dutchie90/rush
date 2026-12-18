@@ -322,7 +322,7 @@ function frame(dt,now){
   const m=bike,wy=gz(b.z)+b.y,hx=Math.cos(b.h),hz=Math.sin(b.h);
   m.g.position.set(b.x,wy,b.z);m.g.lookAt(b.x+hx,wy+SL*hz,b.z+hz);
   if(!paused){if(!b.air)for(const w of m.wheels)w.spin.rotation.x+=b.v*dt/(w.r*BK);
-    const turn=(b.delta||0)*3;m.front[0].rotation.y=b.air?0:-turn*0.35;
+    const turn=(b.delta||0)*3;m.front[0].rotation.y=b.air?0:Math.max(-0.22,Math.min(0.22,-turn*0.35));
     const lt=b.air?0:Math.max(-0.7,Math.min(0.7,turn*Math.min(1,Math.abs(b.v)/20)*1.6));m.lean.rotation.z+=(lt-m.lean.rotation.z)*Math.min(1,dt*6);
     b.vp+=wrapA(b.pt-b.vp)*Math.min(1,dt*14);m.body.rotation.x=b.vp;m.spin.rotation.y=0}
   m.flame.visible=!!m.hot;
