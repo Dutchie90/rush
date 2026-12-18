@@ -332,7 +332,7 @@ function frame(dt,now){
   const hfp=m.g.userData.fp;m.g.visible=(!isFP||!!hfp)&&!b.dead;if(hfp)hfp.set(isFP);if(fp){fp.r.visible=isFP&&!hfp;if(isFP&&fp.r.parent!==camera)camera.add(fp.r)}
   if(!paused)shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,b.v/100)*0.04;
   if(isFP){const a=-(b.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=(0.78*ca+0.3*sa)*BK,fw=(0.3*ca-0.78*sa)*BK;
-    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);if(hfp){m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a+Math.atan(SL*fz)-(hfp?0.5:0),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
+    camera.position.set(b.x+fx*fw,wy+BK+up,b.z+fz*fw);if(hfp){m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a+Math.atan(SL*fz)-(hfp?0.3:0),Math.atan2(-fx,-fz),-m.lean.rotation.z*0.6,'YXZ');
     camera.position.x+=(Math.random()-.5)*sk*0.5;camera.position.y+=(Math.random()-.5)*sk*0.5;camInit=false;
     fp.r.scale.setScalar(Math.min(1,camera.aspect/1.3));const want=-steer*(b.air?0.35:1)*(0.22+0.38/(1+Math.abs(b.v)/22));fp.cur+=(want-fp.cur)*Math.min(1,dt*14);fp.setSteer(fp.cur,-fp.cur*0.15);
     fp.bars.position.y=-0.36+(b.air?0:Math.sin(now*0.03)*0.005*Math.min(1,b.v/30))}
@@ -342,7 +342,7 @@ function frame(dt,now){
     if(!camInit){camPos.copy(tmpV);camInit=true}else camPos.lerp(tmpV,1-Math.exp(-dt*(run.over?3:7)));
     camera.position.copy(camPos);camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
     const lz=pz+fz*(far?4:3);camera.lookAt(px+fx*(far?4:3),lz*SL-lvl+rel+(far?0.3:1.1),lz)}
-  camera.fov+=((62+Math.min(1,b.v/60)*20)-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
+  camera.fov+=(Math.max(62+Math.min(1,b.v/60)*20,isFP&&m.g.userData.fp?Math.min(95,2*Math.atan(0.9/camera.aspect)*57.3):0)-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
   sun.target.position.set(b.x,wy,b.z);sun.position.set(b.x+SUN.x*120,wy+SUN.y*120,b.z+SUN.z*120);
   sky.position.copy(camera.position);
   renderer.render(scene,camera)}

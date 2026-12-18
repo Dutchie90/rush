@@ -210,7 +210,7 @@ details.howto li b{color:var(--ink)}
 </div>
 
 <div id="menu" class="panel wide">
-  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.34</span></div>
+  <div class="mhead"><h1>RUSH<b>.</b></h1><span id="ver" class="mver">v1.35</span></div>
   <p class="mtag">Dirt bikes, big air, dirty tricks.</p>
   <div class="mname"><label for="name">Rider name</label><input id="name" maxlength="14" value="Driver" autocomplete="off"></div>
   <div class="modes">
@@ -572,7 +572,7 @@ let humanSrc=null,humanFail=false;const humanWait=[];
 function withHuman(cb){if(humanSrc){try{cb(humanSrc)}catch(e){console.warn(e)}return}if(humanFail||!T.GLTFLoader||!T.SkeletonUtils)return;humanWait.push(cb);if(humanWait.length>1)return;
   const fail=e=>{console.warn('rider model',e);humanFail=true;humanWait.length=0};
   try{const ld=u=>fetch(CC+u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.arrayBuffer()}).then(ab=>parseGlb(ab));
-    const helm=new Promise(ok=>new T.GLTFLoader().load('models/ff_helmet.glb',g=>ok(g.scene),undefined,()=>ok(null)));
+    const helm=new Promise(ok=>new T.GLTFLoader().load('models/mx_helmet.glb',g=>ok(g.scene),undefined,()=>ok(null)));
     Promise.all([ld('base_body.glb'),fetch(CC+'base_body.joints.json').then(r=>r.json()),helm,...CC_PARTS.map(ld)]).then(([body,joints,hm,...cl])=>{
       humanSrc=prepHuman(body.scene,joints,cl.map(c=>c.scene));humanSrc.helmet=hm;const w=humanWait.splice(0);for(const f of w)try{f(humanSrc)}catch(e){console.warn(e)}}).catch(fail)}catch(e){fail(e)}}
 /* GLB -> three scene, with the morph targets taken out first (r128 chokes on empty ones) and kept for CPU baking:
@@ -649,7 +649,17 @@ function freezeSkin(o,space){o.skeleton.update();const g=o.geometry,P=g.attribut
   const out=new T.BufferGeometry();out.setAttribute('position',new T.BufferAttribute(pos,3));if(nor)out.setAttribute('normal',new T.BufferAttribute(nor,3));if(g.attributes.uv)out.setAttribute('uv',g.attributes.uv);if(g.index)out.setIndex(g.index);
   for(const gr of g.groups)out.addGroup(gr.start,gr.count,gr.materialIndex);out.computeBoundingSphere();
   const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const c=m.clone();c.skinning=false;m.dispose();return c}),me=new T.Mesh(out,Array.isArray(o.material)?mats:mats[0]);me.castShadow=true;return me}
-const HELM_S=0.15,HELM_Y=-0.015,HELM_Z=-0.01;
+const HELM_S=0.214,HELM_Y=0.0,HELM_Z=0.02;
+/* MX goggles in helmet-model units (helmet ~1.2 wide, eyeport around y 0, front +z): mirrored rainbow lens, black frame, strap round the back */
+let gogM=null;
+function goggles(){
+  if(!gogM){const lg=new T.CylinderGeometry(0.44,0.44,0.3,24,6,true,-1.05,2.1),c=[],p=lg.attributes.position,col=new T.Color();
+    for(let i=0;i<p.count;i++){const t=Math.atan2(p.getX(i),p.getZ(i))/2.1+0.5,v=p.getY(i)/0.3+0.5;col.setHSL((0.95-t*0.55+v*0.25)%1,0.85,0.45+v*0.1);c.push(col.r,col.g,col.b)}
+    lg.setAttribute('color',new T.Float32BufferAttribute(c,3));lg.scale(1.2,1,1);lg.translate(0,0,0.13);
+    const fg=new T.CylinderGeometry(0.455,0.455,0.4,24,1,true,-1.15,2.3);fg.scale(1.2,1,1);fg.translate(0,0,0.1);
+    const sg=new T.CylinderGeometry(0.64,0.64,0.16,28,1,true,1.0,2*Math.PI-2.0);sg.scale(1,1,0.86);sg.translate(0,0.02,-0.08);
+    gogM={lg,fg,sg,lens:new T.MeshStandardMaterial({vertexColors:true,roughness:0.15,metalness:0.3,emissive:0x222222,side:T.DoubleSide}),blk:new T.MeshStandardMaterial({color:0x0c0c0e,roughness:0.6,side:T.DoubleSide})}}
+  const g=new T.Group(),a=new T.Mesh(gogM.fg,gogM.blk),b=new T.Mesh(gogM.lg,gogM.lens),c=new T.Mesh(gogM.sg,gogM.blk);g.add(a,b,c);g.position.set(0,0,0.02);return g}
 const RSKIN=['#f1d0b7','#e2b392','#c98f6a','#ad744e','#8c5a39','#734528','#5a341d','#d9a882','#3e2414'],RHAIR=['#2a1d14','#4a2f1c','#140f0c','#7a5230','#1c1410','#a07a4a','#0e0b09','#5a3a22','#1a1a1a'],REYE=['#4a2f19','#3a5f8a','#4f6b3a','#2b1a10','#6a4a2a','#3a3f44'];
 const wpos=(o,v)=>v.setFromMatrixPosition(o.matrixWorld);
 const _iq1=new T.Quaternion(),_iq2=new T.Quaternion(),_iv1=new T.Vector3(),_iv2=new T.Vector3(),_iv3=new T.Vector3();
@@ -808,9 +818,9 @@ function makeCar(col,acc,tag,sk){const bk=sk&&BIKES[sk[0]]||null,rd=sk&&RIDERS[s
       poseHuman(man);
       const hb=man.getObjectByName('head'),nb=man.getObjectByName('neck_01');if(hb&&nb){const p0=wpos(hb,new T.Vector3()),up=p0.clone().sub(wpos(nb,new T.Vector3())).normalize();
         const hg=new T.Group();hg.position.copy(p0).addScaledVector(up,0.085);hg.position.z+=0.012;hg.rotation.x=Math.atan2(up.z,up.y);hold.add(hg);
-        if(src.helmet){/* CC0 full-face helmet model (mint.gg "Black Motorcycle Helmet"), tinted to the rider's helmet colour */
+        if(src.helmet){/* CC0 motocross helmet (mint.gg "White Motocross Helmet"): white shell takes the rider colour, black trim stays; plus goggles + strap */
           const hm=src.helmet.clone();hm.traverse(x=>{if(!x.isMesh)return;const m=x.material.clone();m.color.setHex(hc0);m.metalness=robot?0.4:0.05;m.metalnessMap=null;m.roughness=1;m.needsUpdate=true;x.material=m;x.castShadow=true});
-          hm.scale.setScalar(HELM_S*hs);hm.position.set(0,HELM_Y,HELM_Z);hg.add(hm)}
+          hm.scale.setScalar(HELM_S*hs);hm.position.set(0,HELM_Y,HELM_Z);hm.add(goggles());hg.add(hm)}
         else{const h2=kit();helmet(h2,Hm.clone(),Ac.clone(),Bk.clone(),Lens.clone());h2.done(hg)}
         hold.updateMatrixWorld(true);hb.attach(hg)}
       /* live arms: every frame the hands follow the grips on the steering fork, torso and head lean into the turn */
@@ -819,7 +829,7 @@ function makeCar(col,acc,tag,sk){const bk=sk&&BIKES[sk[0]]||null,rd=sk&&RIDERS[s
       /* first person: shrink the head (and the helmet on it) away and put the camera at the rider's eyes */
       const eq=new T.Quaternion(),eo=new T.Vector3();
       if(hd)g.userData.fp={set(on){const k=on?0.001:1;if(hd.scale.x!==k){hd.scale.setScalar(k);hd.updateMatrixWorld(true)}},
-        eye(v){hold.getWorldQuaternion(eq);v.setFromMatrixPosition(hd.matrixWorld).add(eo.set(0,0.14,-0.22).multiplyScalar(g.scale.x).applyQuaternion(eq));return v}};
+        eye(v){hold.getWorldQuaternion(eq);v.setFromMatrixPosition(sp3.matrixWorld).add(eo.set(0,0.12,0.05).multiplyScalar(g.scale.x).applyQuaternion(eq));return v}};
       const eq2=new T.Quaternion(),hq=new T.Quaternion(),tq=new T.Quaternion(),tw=new T.Quaternion(),tv=new T.Vector3(),pv=new T.Vector3(),dv=new T.Vector3(),uv=new T.Vector3();let lastF=-1;
       const anim=[sp2,sp3,nk,hd,...arm.flatMap(r=>[r.a,r.b,r.c])].filter(Boolean),rest=anim.map(b=>b.quaternion.clone());
       if(body)body.onBeforeRender=()=>{const f=renderer.info.render.frame;if(f===lastF)return;lastF=f;
@@ -1258,10 +1268,10 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(0.05,(now-last)
   /* camera */
   if(me&&mode!=='menu'){let px,pz,fx,fz;if(me.free){me.ch+=wrapA(me.h-me.ch)*Math.min(1,dt*6);px=me.x;pz=me.z;fx=Math.cos(me.ch);fz=Math.sin(me.ch)}else{sample(me.d);px=_p.x+_s.x*me.lane;pz=_p.z+_s.z*me.lane;fx=_t.x;fz=_t.z}
     const my=me.y||0,fp=camMode===1,far=camMode===2,cb=far?13:6.5,ch=far?6.5:2.5;const hfp=me.m.g.userData.fp;me.m.g.visible=!fp||!!hfp;fpRig.r.visible=fp&&!hfp;if(hfp)hfp.set(fp);if(fp&&fpRig.r.parent!==camera)camera.add(fpRig.r);
-    if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);if(hfp){me.m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a-(hfp?0.5:0),Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
+    if(fp){const a=-(me.vp||0),ca=Math.cos(a),sa=Math.sin(a),up=0.78*ca+0.3*sa,fw=0.3*ca-0.78*sa;camera.position.set(px+fx*fw,my+1+up,pz+fz*fw);if(hfp){me.m.g.updateMatrixWorld(true);hfp.eye(camera.position)}camera.rotation.set(a-(hfp?0.3:0),Math.atan2(-fx,-fz),-me.m.lean.rotation.z*0.6,'YXZ');camInit=true;
       fpRig.r.scale.setScalar(Math.min(1,camera.aspect/1.3));{const st=me.stun>0?0:steerNow*(me.air?0.35:1)*(me.driftT?-0.6:1),want=-st*(0.22+0.38/(1+Math.abs(me.v)/22));fpRig.cur+=(want-fpRig.cur)*Math.min(1,dt*14);fpRig.setSteer(fpRig.cur,-fpRig.cur*0.15)}fpRig.bars.position.y=-0.36+(me.air?0:Math.sin(now*0.03)*0.004*Math.min(1,me.v/30))}else{const want=V(px-fx*cb,my*0.85+ch,pz-fz*cb);if(!camInit){camera.position.copy(want);camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*7))}
     shake=Math.max(0,shake-dt*1.5);const sk=shake*0.25+Math.min(1,me.v/100)*0.03;camera.position.x+=(Math.random()-.5)*sk;camera.position.y+=(Math.random()-.5)*sk;
-    if(!fp)camera.lookAt(px+fx*(far?6:3),my+(far?0.4:1.3),pz+fz*(far?6:3));camera.fov+=((60+Math.min(1,me.v/60)*16+(me.boost>0?6:0))-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
+    if(!fp)camera.lookAt(px+fx*(far?6:3),my+(far?0.4:1.3),pz+fz*(far?6:3));camera.fov+=(Math.max(60+Math.min(1,me.v/60)*16+(me.boost>0?6:0),fp&&me.m.g.userData.fp?Math.min(95,2*Math.atan(0.9/camera.aspect)*57.3):0)-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
     sun.target.position.set(px,0,pz);sun.position.set(px+sunDir.x*120,sunDir.y*120,pz+sunDir.z*120)}
   else{fpRig.r.visible=false;const a=now/9000;sample(-20);camera.position.set(_p.x+Math.cos(a)*26,5+Math.sin(a*0.7)*1.5,_p.z+Math.sin(a)*26);camera.lookAt(_p.x,1,_p.z);sun.target.position.copy(_p);sun.position.set(_p.x+sunDir.x*120,sunDir.y*120,_p.z+sunDir.z*120);if(camera.fov!==55){camera.fov=55;camera.updateProjectionMatrix()}}
   updWeather(dt);updDust(dt);updFlare();sky.position.copy(camera.position);

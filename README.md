@@ -10,4 +10,4 @@ Online lobbies with join codes work in the Claude-hosted version only; the GitHu
 
 ## Third-party assets
 - Rider bodies and clothing: [kblood/CharacterCreator](https://github.com/kblood/CharacterCreator) `output/` files (MakeHuman-based), CC0-1.0, loaded from jsDelivr.
-- `models/ff_helmet.glb`: "Black Motorcycle Helmet" from [mint.gg](https://mint.gg/free-3d-models/black-motorcycle-helmet), CC0 1.0.
+- `models/mx_helmet.glb`: "White Motocross Helmet" from [mint.gg](https://mint.gg/free-3d-models/white-motocross-helmet), CC0 1.0 (goggles are procedural).
